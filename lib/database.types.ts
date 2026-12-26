@@ -5,16 +5,52 @@ export type Database = {
   
   "public": {
           Tables: {
-            [_ in never]: never
+            "store_members": {
+                  Row: {
+                    "active": boolean,"display_name": string,"role": Database["public"]['Enums']["member_role"],"store_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"display_name": string,"role": Database["public"]['Enums']["member_role"],"store_id": string,"user_id": string
+                  }
+                  Update: {
+                    "active"?: boolean,"display_name"?: string,"role"?: Database["public"]['Enums']["member_role"],"store_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "store_members_store_id_fkey"
+      columns: ["store_id"]
+isOneToOne: false
+      referencedRelation: "stores"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"stores": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"timezone": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"timezone"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"timezone"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "create_store":
+{ Args: { "owner_name": string,"store_name": string }; Returns: string
+                           }
           }
           Enums: {
-            [_ in never]: never
+            "member_role": "owner"|"cashier"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -130,7 +166,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            
+            "member_role": ["owner", "cashier"]
           }
         }
 } as const
