@@ -43,3 +43,6 @@ next-env.d.ts
 
 # screenshots and logs from the Playwright MCP
 /.playwright-mcp/
+
+# screenshots from the hallmark checker
+.hallmark/
