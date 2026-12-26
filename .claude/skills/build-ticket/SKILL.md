@@ -33,7 +33,7 @@ Write the tests while you build. Pick by what can break:
 
 | What you changed | Test |
 | --- | --- |
-| A calculation, or reading text | Unit test in `test/`, with the odd values: zero, empty, too long, another time zone |
+| A calculation, or reading text | Unit test in `test/unit/`, with the odd values: zero, empty, too long, another time zone |
 | A table, access rule or database function | Test on the local database as an owner, a cashier, a removed cashier and someone from another store |
 | Something two people can do at once | Test that sends many requests at the same time and counts the results |
 | A page or form | Follow it in the browser with the verify-payledge skill. Add a browser test in `e2e/` for what must keep working |
@@ -50,7 +50,7 @@ Run these one after another, because together they can fill the memory of a smal
 
 The last two need the local database: `npm run db:start`. `test:e2e` builds the app and runs the browser tests in `e2e/`. It needs a browser once: `npx playwright install chromium`.
 
-Put tests that use the local database in `test/db/`. The others go in `test/` and also run on Windows and macOS.
+Put tests that use the local database in `test/db/`. The others go in `test/unit/` and also run on Windows and macOS.
 
 ## 5. Prove it
 

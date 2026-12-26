@@ -13,8 +13,8 @@
     "db:reset": "supabase db reset",
     "db:types": "tsx scripts/db.ts types",
     "db:stop": "supabase stop",
-    "test": "node --import tsx --conditions=react-server --env-file=.env.development.local --test --test-concurrency=2 \"test/**/*.test.ts\"",
-    "test:unit": "node --import tsx --conditions=react-server --test --test-concurrency=2 \"test/*.test.ts\"",
+    "test": "node --import tsx --conditions=react-server --env-file=.env.development.local --test --test-concurrency=2 \"test/**/*.test.{ts,tsx,mts}\"",
+    "test:unit": "node --import tsx --conditions=react-server --test --test-concurrency=2 \"test/unit/**/*.test.{ts,tsx,mts}\"",
     "test:e2e": "playwright test",
     "verify": "tsx .claude/skills/verify-payledge/scripts/verify.mts"
   },

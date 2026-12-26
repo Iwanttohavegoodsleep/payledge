@@ -17,7 +17,8 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run build && npm run start -- -p 3100",
-    url: baseURL,
+    // Not `url`: that waits for a working home page, so a broken one would never reach the tests.
+    port: 3100,
     reuseExistingServer: false,
     stdout: "pipe",
     timeout: 240_000,

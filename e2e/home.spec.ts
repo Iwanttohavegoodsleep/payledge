@@ -9,8 +9,9 @@ test("the home page opens, fits the screen and has no errors", async ({ page }) 
 
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole("heading", { level: 1, name: "Payledge" })).toBeVisible();
-  const tooWide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  await expect(page.getByRole("heading", { level: 1, name: "Payledge", exact: true })).toBeVisible();
+  // The page cuts off what is too wide, so only the body still knows its real width.
+  const tooWide = await page.evaluate(() => document.body.scrollWidth - window.innerWidth);
   expect(tooWide).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });
