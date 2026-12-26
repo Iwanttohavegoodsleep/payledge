@@ -18,6 +18,12 @@
 - `cacheComponents` is on: visited pages stay mounted in the background. Clear forms after saving, and use a full page load on sign-out, because cashiers share phones.
 - The repo must work on Linux, macOS and Windows. Write scripts in Node, not bash. No absolute paths and no global installs.
 
+## Screens
+
+- Read `design.md` before building or changing a screen. It is the locked look and overrides any theme.
+- Use the hallmark skill (`.claude/skills/hallmark/SKILL.md`) for every new screen, as an app screen. Skip its theme deal and its `.hallmark` log.
+- Before the PR, run `node .claude/skills/hallmark/scripts/sloplint.mjs <files> --genre modern-minimal --scope app` and fix each FAIL that applies. It can't read Tailwind classes fully, so also look at the screen at 390 and 1280 px wide.
+
 ## Working together
 
 - Tickets are in the Shortcut workspace `payledge`. Before changing one, check with `get_whoami` that the workspace is `payledge`; stop if it is another.
