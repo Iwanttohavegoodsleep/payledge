@@ -1,0 +1,19 @@
+# Feature guides
+
+One short file per feature, so that anyone can find it in the app and check it. Add or change the guide in the same PR as the feature.
+
+## Guides
+
+None yet. The first one comes with the sign-in ticket.
+
+## How to write one
+
+Describe what a user sees and does, not the code. Name the file after the feature, such as `cash.md`, add it to the list above, and use these headings:
+
+- **What it does**: one or two sentences, and who can use it (owner, cashier or both).
+- **Start from**: what must exist first, such as a store or an open shift, with a link to the guide that makes it.
+- **How to get there**: every way to reach it, as the user does.
+- **Steps**: what to click and type, and what must appear after each step. Use exact button names and amounts.
+- **Must not happen**: wrong input, a double tap, the other role, another store.
+- **Rows**: the query that shows what was stored.
+- **Watch out**: anything that confuses a tester. Leave it out if there is nothing.
