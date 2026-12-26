@@ -57,8 +57,9 @@ Accepted / Review / Duplicate  <----------------------------
 | --- | --- | --- |
 | `POST /api/receipts` | cashier | upload and extract |
 | `POST /api/receipts/[id]/extract` | cashier | retry the AI |
-| `confirmPayment`, `addCash`, `openShift`, `closeShift` | cashier | server actions that call database functions |
-| `reviewPayment` | owner | accept or reject, with a note |
+| `confirmPayment`, `discardDraft`, `addCash`, `openShift` | cashier | server actions that call database functions |
+| `closeShift`, `confirmPayment`, `discardDraft` | owner too | close a shift left open and finish its drafts |
+| `reviewPayment` | owner | accept or reject, with a note. To accept a receipt without a reference, the owner types one first |
 | `inviteCashier`, `setMemberActive`, `saveAccount` | owner | staff and account settings |
 | `importStatement`, `linkStatementLine` | owner | reconcile |
 | `GET /api/export` | owner | CSV |
@@ -136,11 +137,12 @@ create table payments (
   ai_result jsonb,                                    -- original reading, never edited
   ai_model text,
   flags text[] not null default '{}',
-  duplicate_of uuid references payments,
+  duplicate_of uuid,                                  -- first entry with this reference
   unique (store_id, id),
   foreign key (store_id, shift_id) references shifts (store_id, id),
   foreign key (store_id, created_by) references store_members (store_id, user_id),
   foreign key (store_id, store_account_id) references store_accounts (store_id, id),
+  foreign key (store_id, duplicate_of) references payments (store_id, id),
   check (provider is distinct from 'cash'
          or (reference_number is null and image_path is null)),
   check (status not in ('accepted','needs_review')
@@ -221,15 +223,17 @@ create policy read_payments on payments for select to authenticated using (
 
 A cashier can call Supabase directly from the browser, so status changes go only through database functions that check the caller. Each sets an empty `search_path`, and execute rights are removed from everyone else:
 
-- Signed-in users: `create_store`, `open_shift`, `close_shift`, `confirm_payment`, `add_cash`, `review_payment`, `import_statement`, `link_statement_line`
+- Signed-in users: `create_store`, `open_shift`, `close_shift`, `confirm_payment`, `discard_draft`, `add_cash`, `review_payment`, `set_member_active`, `import_statement`, `link_statement_line`
 - Server only (secret key): `start_receipt`, `save_extraction`. A cashier can't forge an AI reading.
+- `inviteCashier` also uses the secret key, because creating a login needs it. It checks first that the caller is an active owner, and takes the store from the owner's own row.
 
 The secret key lives in one file, `lib/supabase/admin.ts`, marked `server-only`. Roles come from `store_members`, never from user metadata, which users can edit.
 
 ### How `confirm_payment` decides
 
 ```
-lock the row; caller owns it and the shift is open?
+lock the row; is it a draft, and is the caller its cashier
+with the shift still open, or the store's owner?
   reference already used in this store + provider? --> duplicate, link to the first one
   any flag?                                        --> needs_review
   otherwise                                        --> accepted
@@ -252,7 +256,7 @@ Flags: `recipient_mismatch`, `recipient_missing`, `reference_missing`, `same_ref
 | Double tap, bad connection | Same payment id, so one row |
 | First entry was wrong | Owner rejects it, which frees the reference, then accepts the other one |
 | Reference read under the wrong provider | `same_reference_other_provider` sends it to review |
-| Shift closed during upload | The photo stays as a draft. Drafts must be finished or discarded before closing; the owner can close a shift left open. |
+| Shift closed during upload | The photo stays as a draft. A cashier must finish or discard drafts before closing. The owner can close a shift that still has drafts, then finish or discard them. Discarded drafts become `rejected` and keep their photo and history. |
 | Receipt time has no time zone | Read as the store's time zone |
 | Payment near midnight | Totals follow the shift, not the calendar day |
 | Cashier's session expired | Sign in again and return to the shift; saved drafts are still there |
