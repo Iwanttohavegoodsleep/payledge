@@ -2,6 +2,8 @@
 
 [docs/plan.md](docs/plan.md) has the database, access rules, receipt flow and edge cases. Read the part your ticket touches.
 
+To build a ticket, follow the build-ticket skill (`.claude/skills/build-ticket/SKILL.md`). To check a change in the running app, use the verify-payledge skill (`.claude/skills/verify-payledge/SKILL.md`).
+
 ## Data and security
 
 - Payment status changes only inside database functions. Never insert or update `payments`, `shifts`, `payment_events` or statement tables from app code.
