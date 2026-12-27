@@ -2,7 +2,7 @@ create type public.member_role as enum ('owner', 'cashier');
 
 create table public.stores (
   id uuid primary key default gen_random_uuid(),
-  name text not null check (length(trim(name)) between 1 and 80),
+  name text not null check (length(trim(name)) between 1 and 80 and name ~ '\S'),
   timezone text not null default 'Asia/Manila',
   created_at timestamptz not null default now()
 );
@@ -12,7 +12,7 @@ create table public.store_members (
   user_id uuid primary key references auth.users on delete restrict,
   store_id uuid not null references public.stores,
   role public.member_role not null,
-  display_name text not null check (length(trim(display_name)) between 1 and 80),
+  display_name text not null check (length(trim(display_name)) between 1 and 80 and display_name ~ '\S'),
   active boolean not null default true,
   unique (store_id, user_id)
 );

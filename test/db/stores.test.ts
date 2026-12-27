@@ -109,7 +109,7 @@ test("ten requests at once make one store, and leave no store without an owner",
 test("names must have 1 to 80 characters, without the spaces around them", async () => {
   const { client } = await makePerson();
   const create = (store_name: string, owner_name: string) => client.rpc("create_store", { store_name, owner_name });
-  for (const [store, owner] of [["", "Me"], ["   ", "Me"], ["x".repeat(81), "Me"], ["Store", ""], ["Store", " "], ["Store", "x".repeat(81)]]) {
+  for (const [store, owner] of [["", "Me"], ["   ", "Me"], ["x".repeat(81), "Me"], ["Store", ""], ["Store", " "], ["\n\t", "Me"], ["\u00a0", "Me"], ["Store", "\n\t"], ["Store", "\u00a0"], ["Store", "x".repeat(81)]]) {
     assert.equal((await create(store, owner)).error?.code, "23514");
   }
   assert.equal((await create(`  ${"ñ".repeat(80)}  `, " Me ")).error, null);
