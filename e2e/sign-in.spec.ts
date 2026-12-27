@@ -33,7 +33,7 @@ async function signIn(page: Page, email: string, secret = password) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
-const ready = (page: Page) => page.getByRole("heading", { name: "Your account is ready" });
+const ready = (page: Page) => page.getByRole("heading", { name: "Set up your store" });
 const alert = (page: Page) => page.locator("main").getByRole("alert");
 
 test("an owner signs up, confirms, reloads, signs out and signs in again", async ({ page }) => {

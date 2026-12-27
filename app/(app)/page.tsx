@@ -1,12 +1,12 @@
 import { Suspense } from "react";
-import { requireUser } from "@/lib/auth/user";
+import { requireMember } from "@/lib/auth/member";
 
 async function Home() {
-  await requireUser();
+  const { store } = await requireMember();
   return (
     <div className="grid gap-1.5">
-      <h1 className="text-lg font-medium tracking-tight">Your account is ready</h1>
-      <p className="text-muted-foreground">Setting up your store comes next.</p>
+      <h1 className="text-lg font-medium tracking-tight wrap-anywhere">{store.name}</h1>
+      <p className="text-muted-foreground">No receipts yet.</p>
     </div>
   );
 }

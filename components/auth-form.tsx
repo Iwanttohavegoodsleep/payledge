@@ -1,17 +1,30 @@
 "use client";
 
 import { useActionState, useEffect, useId, useLayoutEffect, useState } from "react";
-import type { AuthState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+export type FormState = {
+  error?: string;
+  /** The field the error is about. */
+  field?: string;
+  /** Replaces the form: what happens next. */
+  notice?: string;
+  /** What was typed, to show it again. Never a password. */
+  values?: Record<string, string>;
+  offerResend?: boolean;
+  /** Where to go now, with a full page load, so nothing typed stays in a hidden page. */
+  go?: string;
+};
+
 type Props = {
-  action: (state: AuthState, form: FormData) => Promise<AuthState>;
+  action: (state: FormState, form: FormData) => Promise<FormState>;
   button: string;
   busy: string;
   email?: boolean;
   /** "new" also shows the rule, and lets the phone suggest a password. */
   password?: "current" | "new";
+  names?: { name: string; label: string; autoComplete: string }[];
   hidden?: Record<string, string>;
   quiet?: boolean;
 };
@@ -23,8 +36,20 @@ export function AuthForm(props: Props) {
   return <Form key={visit} {...props} />;
 }
 
-function Form({ action, button, busy, email, password, hidden = {}, quiet }: Props) {
-  const [state, submit, pending] = useActionState(action, {});
+function Form({ action, button, busy, email, password, names = [], hidden = {}, quiet }: Props) {
+  const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData): Promise<FormState> => {
+    try {
+      return await action(previous, form);
+    } catch (error) {
+      // The browser throws a TypeError when it can't reach the server. Anything else, such as a redirect, is for Next.js.
+      if (!(error instanceof TypeError)) throw error;
+      const typed = ["email", ...names.map(({ name }) => name)];
+      return {
+        error: "Check your connection, then try again.",
+        values: Object.fromEntries(typed.map((name) => [name, String(form.get(name) ?? "")])),
+      };
+    }
+  }, {});
   const id = useId();
   useEffect(() => {
     if (state.go) window.location.replace(state.go);
@@ -33,13 +58,26 @@ function Form({ action, button, busy, email, password, hidden = {}, quiet }: Pro
   if (state.notice) return <p role="status">{state.notice}</p>;
 
   const waiting = pending || !!state.go;
-  const problem = (field: AuthState["field"]) =>
+  const problem = (field: string) =>
     state.field === field ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {};
 
   return (
     <form action={submit} className="grid gap-4">
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      {names.map(({ name, label, autoComplete }) => (
+        <div key={name} className="grid gap-1.5">
+          <label htmlFor={`${id}-${name}`}>{label}</label>
+          <Input
+            id={`${id}-${name}`}
+            name={name}
+            autoComplete={autoComplete}
+            required
+            defaultValue={state.values?.[name]}
+            {...problem(name)}
+          />
+        </div>
       ))}
       {email && (
         <div className="grid gap-1.5">
@@ -52,7 +90,7 @@ function Form({ action, button, busy, email, password, hidden = {}, quiet }: Pro
             autoCapitalize="none"
             spellCheck={false}
             required
-            defaultValue={state.email}
+            defaultValue={state.values?.email}
             {...problem("email")}
           />
         </div>
