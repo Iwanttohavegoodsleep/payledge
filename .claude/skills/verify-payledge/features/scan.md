@@ -39,5 +39,5 @@ None. Nothing is stored yet.
 ## Watch out
 
 - Use made-up receipts only.
-- Try a real iPhone and a real Android phone too. A computer can't show how a camera stores its photos. Phones need a page on `https`.
+- Try a real iPhone and a real Android phone too. A computer can't show how a camera stores its photos.
 - iPhone photos in the HEIC format open on an iPhone. Many other browsers can't read them, and show the message above.

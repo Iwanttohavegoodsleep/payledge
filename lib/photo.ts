@@ -18,6 +18,8 @@ export async function shrinkPhoto(file: Blob): Promise<Blob> {
     const image = new Image();
     image.src = url;
     await image.decode();
+    // Some drawings open without a size. They would become a blank photo.
+    if (!image.naturalWidth || !image.naturalHeight) throw new Error("No size");
     [canvas.width, canvas.height] = fit(image.naturalWidth, image.naturalHeight);
     const draw = canvas.getContext("2d");
     if (!draw) throw new Error("No canvas");

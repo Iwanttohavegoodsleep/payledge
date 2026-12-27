@@ -54,6 +54,8 @@ test("a 10 MB photo gets small, stays upright and loses its place", async ({ pag
   expect([small.type, small.width, small.height]).toEqual(["image/jpeg", 1200, 1600]);
   expect(small.file.length).toBeGreaterThan(100_000);
   expect(small.file.length).toBeLessThan(400_000);
+  // 0xdb is in every JPEG, so this also shows that the blocks were read.
+  expect(jpegBlocks(small.file)).toContain(0xdb);
   expect(jpegBlocks(small.file)).not.toContain(0xe1);
   // Only the top left corner is red, so the photo is upright and not mirrored.
   expect(small.colours.map(([red, green]) => red - green > 150)).toEqual([true, false, false]);
@@ -106,7 +108,15 @@ test("a slow photo does not replace one that was chosen after it", async ({ page
   // Holds the first picture back until the second one is on the screen.
   await page.evaluate(() => {
     const decode = HTMLImageElement.prototype.decode;
-    const gate = new Promise<void>((open) => Object.assign(window, { open }));
+    const gate = new Promise<void>((open) => Object.assign(window, { open, made: 0 }));
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      toBlob.call(this, (blob) => {
+        done(blob);
+        // Later than the page's own work on this photo.
+        setTimeout(() => (window as unknown as { made: number }).made++, 100);
+      }, ...rest);
+    };
     HTMLImageElement.prototype.decode = async function () {
       HTMLImageElement.prototype.decode = decode;
       await gate;
@@ -118,8 +128,19 @@ test("a slow photo does not replace one that was chosen after it", async ({ page
   await pick(page, "Choose from gallery", small);
   await expect(preview(page)).toBeVisible();
   await page.evaluate(() => (window as unknown as { open: () => void }).open());
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => (window as unknown as { made: number }).made === 2);
   expect((await readPreview(page)).width).toBe(300);
+});
+
+test("a screen reader hears that the photo is ready", async ({ page }) => {
+  await openScan(page);
+  // It only reads changes in a place that was already on the page.
+  const status = page.locator("main").getByRole("status");
+  await expect(status).toHaveText("");
+  await status.evaluate((element) => element.setAttribute("data-same", ""));
+  await pick(page, "Choose from gallery", png(await plainPicture(page, 300, 600, "#ff0000")));
+  await expect(status).toHaveText("The photo is ready");
+  await expect(status).toHaveAttribute("data-same", "");
 });
 
 test("the see-through part of a picture becomes white, not black", async ({ page }) => {
@@ -135,6 +156,8 @@ test("a file that is not a picture gets a clear message, and the next one works"
     { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a picture") },
     { name: "renamed.jpg", mimeType: "image/jpeg", buffer: Buffer.from("%PDF-1.7 not a picture") },
     { name: "empty.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(0) },
+    // Opens as a picture, but there is nothing to see.
+    { name: "nothing.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"/>') },
   ]) {
     await pick(page, "Choose from gallery", bad);
     await expect(alert(page)).toHaveText("That file can't be opened as a photo. Take a photo, or choose a screenshot.");

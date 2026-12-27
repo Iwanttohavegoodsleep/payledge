@@ -34,12 +34,16 @@ function Picker() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <div className="relative flex flex-1 flex-col gap-4">
+      {/* Always here, because screen readers only read out changes in a place they already know. */}
+      <p role="status" className="sr-only">
+        {ready ? "The photo is ready" : step === "working" ? "Getting the photo ready" : ""}
+      </p>
       <div className="grid min-h-72 flex-1 place-items-center rounded-xl bg-muted p-4 text-center">
         {ready ? (
           <Preview photo={step} />
         ) : step === "working" ? (
-          <p role="status" className="text-muted-foreground">
+          <p aria-hidden className="text-muted-foreground">
             Getting the photo ready
           </p>
         ) : step === "failed" ? (
