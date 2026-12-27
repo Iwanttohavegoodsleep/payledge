@@ -2,7 +2,7 @@
 
 The locked look. Every screen shares it. Change it on purpose, in its own PR. It is a first version and can grow.
 
-The idea: **receipt paper on a quiet white page.** Every payment is a small torn receipt. Closing a shift prints one long receipt.
+The idea: **receipt paper on a quiet white page.** Every payment is a small torn receipt. The day's total is one long receipt.
 
 Open [docs/design/cashier.html](docs/design/cashier.html) and [docs/design/owner.html](docs/design/owner.html) in a browser to see it. They are drawings with made-up data: copy the look, not the code. Loading and empty screens are not drawn yet.
 
@@ -27,8 +27,8 @@ Open [docs/design/cashier.html](docs/design/cashier.html) and [docs/design/owner
 | `bar` | `#dfdfe3` | bars in sales by hour |
 | `foreground`, `primary` | `#18181a` | text, the main button |
 | `muted-foreground` | `#6b6b72` | labels, times |
-| `destructive` | `#b4442c` | a problem: not arrived, reused, needs review |
-| `success` | `#2f7d57` | arrived, or on shift |
+| `destructive` | `#b4442c` | a problem: reused, or not readable |
+| `success` | `#2f7d57` | arrived |
 
 The camera screen is the only dark one: `camera` (`#111113`), with white icons and `camera-foreground` (`#b9b9c0`) for the hint.
 
@@ -47,7 +47,7 @@ One family: Geist. Money uses `tabular-nums`.
 - Buttons are pills. The quiet button is `secondary` on white and `outline` on a grey panel, where `secondary` would vanish. Panels have 20 px corners (`rounded-xl`), small fields 12 px (`rounded-lg`).
 - Space separates things first, then a grey panel, then a thin line. No box inside a box.
 - Cashier: the main action sits at the bottom, within thumb reach. Scan is a round camera button. Anything tappable is at least 44 px.
-- Owner: the day's total, sales by hour, then the problems, each beside its receipt and its decision.
+- Owner: the day's total, sales by hour, then what to check, each beside its receipt and its decision.
 
 ## States
 
@@ -59,4 +59,4 @@ Only colour changes on press, hover and selection, 140 ms.
 
 ## Words
 
-Say what a store owner would say: "Hasn't arrived", not "Unreconciled". A button says what happens: "Save ₱480.00", "Take it again".
+Say what a store owner would say: "Not ticked yet", not "Unreconciled". A button says what happens: "Save ₱480.00", "Take it again".
