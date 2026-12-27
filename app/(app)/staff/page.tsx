@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { sendInvite } from "@/app/(app)/staff/actions";
+import { inviteCashier } from "@/app/(app)/staff/actions";
 import { AuthForm } from "@/components/auth-form";
 import { OwnerNav } from "@/components/owner-nav";
 import { requireMember } from "@/lib/auth/member";
@@ -48,7 +48,7 @@ async function Staff() {
         <section className="grid gap-4 rounded-xl bg-muted p-5">
           <h2 className="text-lg font-medium tracking-tight">Invite a cashier</h2>
           <AuthForm
-            action={sendInvite}
+            action={inviteCashier}
             button="Send invite"
             busy="Sending invite"
             names={[

@@ -6,11 +6,11 @@ import { redirect } from "next/navigation";
 import type { FormState } from "@/components/auth-form";
 import { requireMember } from "@/lib/auth/member";
 import { authMessage } from "@/lib/auth/messages";
-import { inviteCashier } from "@/lib/invite";
+import { addCashier } from "@/lib/invite";
 import { nameProblem } from "@/lib/names";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export async function sendInvite(_: FormState, form: FormData): Promise<FormState> {
+export async function inviteCashier(_: FormState, form: FormData): Promise<FormState> {
   const { role, store } = await requireMember();
   if (role !== "owner") redirect("/");
 
@@ -21,11 +21,16 @@ export async function sendInvite(_: FormState, form: FormData): Promise<FormStat
   if (problem) return { error: problem, field: "name", values };
   if (!email) return { error: "Type the cashier's email address.", field: "email", values };
 
+  const misspelled: FormState = { error: authMessage("email_address_invalid"), field: "email", values };
+  // Supabase accepts these, and then the mail can't be sent.
+  if (/^\.|\.\.|\.@/.test(email)) return misspelled;
+
   const redirectTo = (await headers()).get("origin") ?? undefined;
-  const code = await inviteCashier(createAdminClient(), { storeId: store.id, name, email, redirectTo });
+  const code = await addCashier(createAdminClient(), { storeId: store.id, name, email, redirectTo });
   if (code === "email_exists") {
     return { error: "That email already has a Payledge account. Use another one.", field: "email", values };
   }
+  if (code === "email_address_invalid" || code === "validation_failed") return misspelled;
   if (code) {
     console.error("An invite failed:", code);
     return { error: authMessage(code), values };

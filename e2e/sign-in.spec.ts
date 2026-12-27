@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { admin, alert, mailLink, newEmail, password } from "./helpers";
+import { admin, alert, expectNormalSession, mailLink, newEmail, password, readSession } from "./helpers";
 
 
 async function makeOwner() {
@@ -131,21 +131,6 @@ test("signing up twice, or with a known address, shows the normal answer", async
     }
   }
 });
-
-/** The session cookie, unpacked. */
-async function readSession(page: Page) {
-  const cookies = (await page.context().cookies()).filter(({ name }) => /-auth-token(\.\d+)?$/.test(name));
-  cookies.sort((a, b) => a.name.localeCompare(b.name));
-  const packed = cookies.map(({ value }) => value).join("").replace("base64-", "");
-  return { cookies, session: JSON.parse(Buffer.from(packed, "base64url").toString()) };
-}
-
-/** A session from a mail link could change the password without the current one, so none may be left over. */
-async function expectNormalSession(page: Page) {
-  const { access_token } = (await readSession(page)).session;
-  const { amr } = JSON.parse(Buffer.from(access_token.split(".")[1], "base64url").toString());
-  expect(amr.map(({ method }: { method: string }) => method)).toEqual(["password"]);
-}
 
 /** Makes the browser's access token look old, so the app must ask Supabase for a new one. */
 async function expireToken(page: Page) {

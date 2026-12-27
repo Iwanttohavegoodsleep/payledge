@@ -6,7 +6,7 @@ type Invite = { storeId: string; name: string; email: string; redirectTo?: strin
  * Makes a login, puts it in the store and sends the mail, or leaves nothing behind. Returns an error code, or null.
  * Check first that the caller owns the store.
  */
-export async function inviteCashier(admin: ReturnType<typeof createAdminClient>, { storeId, name, email, redirectTo }: Invite) {
+export async function addCashier(admin: ReturnType<typeof createAdminClient>, { storeId, name, email, redirectTo }: Invite) {
   // `inviteUserByEmail` would also take over someone who signed up and did not confirm. This refuses every known address.
   const created = await admin.auth.admin.createUser({ email });
   if (created.error) return created.error.code ?? "unknown";

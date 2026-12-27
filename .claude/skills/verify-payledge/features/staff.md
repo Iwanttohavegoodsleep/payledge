@@ -28,6 +28,7 @@ An owner with a store. See [store-setup.md](store-setup.md). Use another browser
 - Someone whose link ran out is stuck. **Get a new link** sends one, and it brings them to the same store.
 - A failed invite leaves a login behind. The same email can be invited again.
 - An owner sees cashiers of another store.
+- After the session ends, the browser's Back button shows the staff list. To end it, delete the cookies, then press **Receipts**.
 
 ## Rows
 
@@ -36,5 +37,6 @@ An owner with a store. See [store-setup.md](store-setup.md). Use another browser
 ## Watch out
 
 - Supabase sends one mail a second to an address, so wait a second before **Get a new link**.
+- Signing up with an invited address cancels the invite link. The newer mail, or **Get a new link**, still leads to the same store.
 - After changing a mail template, run `npm run db:stop` and `npm run db:start`.
 - If the server stops halfway through an invite, a login without a store can be left. That person can use **Get a new link**, but gets **Set up your store**.

@@ -36,7 +36,7 @@ const isType = (type: unknown): type is keyof typeof pages => typeof type === "s
 /** Needs a press: mail apps open links to scan them, which would use up the code. */
 async function Confirm({ searchParams }: Pick<PageProps<"/auth/confirm">, "searchParams">) {
   const { token_hash, type } = await searchParams;
-  if (typeof token_hash !== "string" || !isType(type)) {
+  if (typeof token_hash !== "string" || !token_hash.trim() || !isType(type)) {
     return (
       <AuthPage
         title="This link is not complete"

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { inviteCashier } from "@/lib/invite";
+import { addCashier } from "@/lib/invite";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { admin, makePerson, makeStore, makeTwoStores, visitor } from "./helpers/stores";
 
@@ -20,7 +20,7 @@ async function mailsTo(email: string) {
 test("an invited cashier is in the owner's store, and has not joined yet", async () => {
   const { id, owner, cashier } = await makeStore();
   const email = newEmail();
-  assert.equal(await inviteCashier(admin, { storeId: id, name: " Ana ", email }), null);
+  assert.equal(await addCashier(admin, { storeId: id, name: " Ana ", email }), null);
 
   const { data } = await owner.client.rpc("list_cashiers");
   assert.deepEqual(data?.map(({ display_name, joined }) => [display_name, joined]), [["Ana", false], ["Cashier", true]]);
@@ -36,7 +36,7 @@ test("an email with an account is refused, and that person stays where they are"
   for (const id of [b.cashier.id, a.owner.id, loner.id]) {
     const { email } = (await admin.auth.admin.getUserById(id)).data.user!;
     const before = await admin.from("store_members").select().eq("user_id", id);
-    assert.equal(await inviteCashier(admin, { storeId: a.id, name: "Ana", email: email!.toUpperCase() }), "email_exists");
+    assert.equal(await addCashier(admin, { storeId: a.id, name: "Ana", email: email!.toUpperCase() }), "email_exists");
     assert.deepEqual((await admin.from("store_members").select().eq("user_id", id)).data, before.data);
     assert.equal((await admin.auth.admin.getUserById(id)).data.user?.id, id);
   }
@@ -44,7 +44,7 @@ test("an email with an account is refused, and that person stays where they are"
 
 test("if the member can't be saved, no login is left and no mail is sent", async () => {
   const email = newEmail();
-  assert.equal(await inviteCashier(admin, { storeId: randomUUID(), name: "Ana", email }), "23503");
+  assert.equal(await addCashier(admin, { storeId: randomUUID(), name: "Ana", email }), "23503");
   assert.equal(await mailsTo(email), 0);
   await assertFree(email);
 });
@@ -54,7 +54,7 @@ test("if the mail can't be sent, neither a login nor a member is left", async ()
   const email = newEmail();
   const noMail = createAdminClient();
   noMail.auth.admin.inviteUserByEmail = () => visitor().auth.admin.inviteUserByEmail(email);
-  assert.ok(await inviteCashier(noMail, { storeId: id, name: "Ana", email }));
+  assert.ok(await addCashier(noMail, { storeId: id, name: "Ana", email }));
   assert.equal((await owner.client.rpc("list_cashiers")).data?.length, 1);
   await assertFree(email);
 });
@@ -62,7 +62,7 @@ test("if the mail can't be sent, neither a login nor a member is left", async ()
 test("the same invite sent five times at once makes one cashier", async () => {
   const { id, owner } = await makeStore();
   const email = newEmail();
-  const results = await Promise.all(Array.from({ length: 5 }, () => inviteCashier(admin, { storeId: id, name: "Ana", email })));
+  const results = await Promise.all(Array.from({ length: 5 }, () => addCashier(admin, { storeId: id, name: "Ana", email })));
   assert.equal(results.filter((code) => code === null).length, 1);
   assert.equal((await owner.client.rpc("list_cashiers")).data?.length, 2);
 });
