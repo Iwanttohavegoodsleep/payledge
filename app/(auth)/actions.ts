@@ -74,6 +74,7 @@ export async function forgotPassword(_: FormState, form: FormData): Promise<Form
  * and Supabase keeps the first password, so only the person who got the mail may choose the one that works.
  */
 export async function confirmLink(_: FormState, form: FormData): Promise<FormState> {
+  const type = form.get("type");
   const password = text(form, "password");
   const problem = passwordProblem(password);
   if (problem) return { error: problem, field: "password" };
@@ -81,7 +82,7 @@ export async function confirmLink(_: FormState, form: FormData): Promise<FormSta
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({
     token_hash: text(form, "token_hash"),
-    type: form.get("type") === "recovery" ? "recovery" : "email",
+    type: type === "recovery" || type === "invite" ? type : "email",
   });
   if (error) return failed(error);
 

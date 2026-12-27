@@ -4,7 +4,7 @@ import Link from "next/link";
 export function AuthPage({ title, intro, links = [], children }: {
   title: string;
   intro?: string;
-  links?: [label: string, href: "/sign-in" | "/sign-up" | "/forgot-password"][];
+  links?: readonly (readonly [label: string, href: "/sign-in" | "/sign-up" | "/forgot-password"])[];
   children?: React.ReactNode;
 }) {
   return (

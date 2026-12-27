@@ -1,24 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { admin, alert, mailLink, newEmail, password } from "./helpers";
 
-const mailbox = "http://127.0.0.1:54324/api/v1";
-const password = "correct-horse-1";
-const newEmail = () => `${randomUUID()}@example.com`;
-const admin = () =>
-  createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
-
-/** The link in the newest mail to this address, once `count` mails have arrived. */
-async function mailLink(email: string, count = 1) {
-  let id = "";
-  await expect(async () => {
-    const found = await (await fetch(`${mailbox}/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json();
-    expect(found.messages).toHaveLength(count);
-    id = found.messages[0].ID;
-  }).toPass({ timeout: 10_000 });
-  const { HTML } = await (await fetch(`${mailbox}/message/${id}`)).json();
-  return (HTML as string).match(/href="([^"]+)"/)![1].replaceAll("&amp;", "&");
-}
 
 async function makeOwner() {
   const email = newEmail();
@@ -34,7 +17,6 @@ async function signIn(page: Page, email: string, secret = password) {
 }
 
 const ready = (page: Page) => page.getByRole("heading", { name: "Set up your store" });
-const alert = (page: Page) => page.locator("main").getByRole("alert");
 
 test("an owner signs up, confirms, reloads, signs out and signs in again", async ({ page }) => {
   const email = newEmail();

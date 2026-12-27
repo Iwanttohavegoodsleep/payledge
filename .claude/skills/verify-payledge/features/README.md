@@ -6,6 +6,7 @@ One short file per feature, so that anyone can find it in the app and check it. 
 
 - [sign-in.md](sign-in.md): make an account, sign in and out, choose a new password
 - [store-setup.md](store-setup.md): an owner names their store
+- [staff.md](staff.md): an owner invites a cashier, who joins on their own phone
 
 ## How to write one
 

@@ -50,6 +50,11 @@ isOneToOne: false
                            },
 "create_store":
 { Args: { "owner_name": string,"store_name": string }; Returns: string
+                           },
+"list_cashiers":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "display_name": string,"email": string,"joined": boolean,"user_id": string
+            }[]
                            }
           }
           Enums: {

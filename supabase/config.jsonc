@@ -284,6 +284,10 @@
 
       // The links open /auth/confirm, which asks for a button press.
       "template": {
+        "invite": {
+          "subject": "Join your store on Payledge",
+          "content_path": "./supabase/templates/invite.html"
+        },
         "confirmation": {
           "subject": "Confirm your email for Payledge",
           "content_path": "./supabase/templates/confirmation.html"

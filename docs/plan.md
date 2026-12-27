@@ -156,7 +156,7 @@ create policy read_payments on payments for select to authenticated using (
 
 A cashier can call Supabase directly from the browser, so status changes go only through database functions that check the caller. Each sets an empty `search_path`, and execute rights are removed from everyone else:
 
-- Signed-in users: `create_store`, `confirm_payment`, `discard_draft`, `set_arrived`, `remove_payment`
+- Signed-in users: `create_store`, `am_i_turned_off`, `list_cashiers` (owners only), `confirm_payment`, `discard_draft`, `set_arrived`, `remove_payment`
 - Server only (secret key): `start_receipt`, `save_extraction`. A cashier can't forge an AI reading.
 - `inviteCashier` also uses the secret key, because creating a login needs it. It checks first that the caller is an active owner, and takes the store from the owner's own row.
 
@@ -196,6 +196,6 @@ Known limit: two different banks, or two "other" wallets, that show the same ref
 ## Services
 
 - **AI:** Google Gemini, called only from `lib/extract.ts`. Local work, tests and the demo use stored answers. Google may use free-tier content to improve its products, so no real receipts until paid billing is on.
-- **Sign-in:** links in mail open `/auth/confirm`, which needs a button press, because mail apps open links to scan them. That page also sets the password: anyone can sign up with another person's address, and only the person who got the mail may choose the password that works. Changing it later needs a link from the mail or the current password, because staff share phones.
+- **Sign-in:** links in mail open `/auth/confirm`, which needs a button press, because mail apps open links to scan them. That page also sets the password: anyone can sign up with another person's address, and only the person who got the mail may choose the password that works. Changing it later needs a link from the mail or the current password, because staff share phones. An invite link works for an hour, like the others. After that, the mail for a forgotten password lets the cashier in.
 - **Email:** Mailpit catches all mail locally. Online, sign-up and invites need an SMTP account, because Supabase's own sender only reaches project members.
 - **Hosting:** Vercel and hosted Supabase. The free plans are enough for a demo.
