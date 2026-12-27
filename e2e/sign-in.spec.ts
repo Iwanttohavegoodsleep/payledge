@@ -51,17 +51,17 @@ test("an owner signs up, confirms, reloads, signs out and signs in again", async
   await expect(page.getByLabel("Password")).toHaveValue("");
   await signIn(page, email);
   await expect(alert(page)).toHaveText("Confirm your email first. Open the link we sent you.");
-  // Supabase refuses a second mail right after the first. The button must stay, to try again.
-  await expect(async () => {
-    await page.getByRole("button", { name: "Send the link again" }).click({ timeout: 2000 });
-    await expect(page.getByRole("status")).toContainText(email, { timeout: 1500 });
-  }).toPass({ timeout: 10_000 });
+  // Supabase sends one mail a second to an address.
+  await page.waitForTimeout(1100);
+  await page.getByRole("button", { name: "Send the link again" }).click();
+  await expect(page.getByRole("status")).toContainText(`We sent a new link to ${email}`);
 
   const link = await mailLink(email, 2);
   expect(new URL(link).origin).toBe(new URL(page.url()).origin);
   // A mail app that only opens the link must not use it up.
   expect((await fetch(link)).status).toBe(200);
   await page.goto(link);
+  await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Confirm my email" }).click();
   await expect(ready(page)).toBeVisible();
   await page.reload();
@@ -79,6 +79,7 @@ test("an owner signs up, confirms, reloads, signs out and signs in again", async
 
   // The link worked once. It can't be used again.
   await page.goto(link);
+  await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Confirm my email" }).click();
   await expect(alert(page)).toHaveText("This link has expired or was already used.");
 });
@@ -89,20 +90,15 @@ test("a reset link changes the password and signs out other devices", async ({ p
   await other.goto("/sign-in");
   await signIn(other, email);
   await expect(ready(other)).toBeVisible();
-  // Someone who picks up a signed-in phone can't choose a password without the mail.
-  await other.goto("/new-password");
-  await expect(other).toHaveURL("/forgot-password");
-
   await page.goto("/forgot-password");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a link" }).click();
   await expect(page.getByRole("status")).toContainText(`If ${email} has an account`);
   await page.goto(await mailLink(email));
-  await page.getByRole("button", { name: "Choose a new password" }).click();
-  await expect(page).toHaveURL("/new-password");
   await page.getByLabel("Password").fill("another-horse-2");
   await page.getByRole("button", { name: "Save password" }).click();
   await expect(ready(page)).toBeVisible();
+  await expectNormalSession(page);
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/sign-in");
@@ -117,12 +113,62 @@ test("a reset link changes the password and signs out other devices", async ({ p
   await other.context().close();
 });
 
-/** Makes the browser's access token look old, so the app must ask Supabase for a new one. */
-async function expireToken(page: Page) {
+test("someone who signed up first with another person's email can't get into the account", async ({ page }) => {
+  const email = newEmail();
+  await createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false },
+  }).auth.signUp({ email, password: "stranger-pass-1" });
+  await page.waitForTimeout(1100);
+  await page.goto("/sign-up");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("status")).toContainText(`We sent a link to ${email}`);
+  await page.goto(await mailLink(email, 2));
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Confirm my email" }).click();
+  await expect(ready(page)).toBeVisible();
+  await expectNormalSession(page);
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL("/sign-in");
+  await signIn(page, email, "stranger-pass-1");
+  await expect(alert(page)).toContainText("Wrong email or password");
+  await signIn(page, email);
+  await expect(ready(page)).toBeVisible();
+});
+
+test("signing up twice, or with a known address, shows the normal answer", async ({ page }) => {
+  for (const email of [await makeOwner(), newEmail()]) {
+    for (let i = 0; i < 2; i++) {
+      await page.goto("/sign-up");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill(password);
+      await page.getByRole("button", { name: "Create account" }).click();
+      await expect(page.getByRole("status")).toContainText(`We sent a link to ${email}, unless it already has an account.`);
+    }
+  }
+});
+
+/** The session cookie, unpacked. */
+async function readSession(page: Page) {
   const cookies = (await page.context().cookies()).filter(({ name }) => /-auth-token(\.\d+)?$/.test(name));
   cookies.sort((a, b) => a.name.localeCompare(b.name));
   const packed = cookies.map(({ value }) => value).join("").replace("base64-", "");
-  const session = { ...JSON.parse(Buffer.from(packed, "base64url").toString()), expires_at: 1 };
+  return { cookies, session: JSON.parse(Buffer.from(packed, "base64url").toString()) };
+}
+
+/** A session from a mail link could change the password without the current one, so none may be left over. */
+async function expectNormalSession(page: Page) {
+  const { access_token } = (await readSession(page)).session;
+  const { amr } = JSON.parse(Buffer.from(access_token.split(".")[1], "base64url").toString());
+  expect(amr.map(({ method }: { method: string }) => method)).toEqual(["password"]);
+}
+
+/** Makes the browser's access token look old, so the app must ask Supabase for a new one. */
+async function expireToken(page: Page) {
+  const { cookies, session: current } = await readSession(page);
+  const session = { ...current, expires_at: 1 };
   const value = "base64-" + Buffer.from(JSON.stringify(session)).toString("base64url");
   const name = cookies[0].name.replace(/\.\d+$/, "");
   const { domain, path } = cookies[0];

@@ -4,7 +4,6 @@ for (const [path, heading] of [
   ["/", "Sign in"],
   ["/sign-up", "Create an account"],
   ["/forgot-password", "Forgot your password?"],
-  ["/new-password", "Sign in"],
   ["/auth/confirm", "This link is not complete"],
 ]) {
   test(`${path} opens signed out, fits the screen and has no errors`, async ({ page }) => {

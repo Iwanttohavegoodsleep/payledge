@@ -11,10 +11,7 @@ export const getUser = cache(async () => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data) return null;
-  const { sub, email, amr = [] } = data.claims;
-  // Anything but a password means they opened a link from their mail.
-  const cameFromEmail = amr.some((entry) => (typeof entry === "string" ? entry : entry.method) !== "password");
-  return { id: sub, email: email ?? "", cameFromEmail };
+  return { id: data.claims.sub, email: data.claims.email ?? "" };
 });
 
 /** Use this in every page and action that needs a signed-in person. A layout does not run again on each visit. */

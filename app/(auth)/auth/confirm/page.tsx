@@ -22,14 +22,15 @@ async function Confirm({ searchParams }: Pick<PageProps<"/auth/confirm">, "searc
   const recovery = type === "recovery";
   return (
     <AuthPage
-      title={recovery ? "Reset your password" : "Confirm your email"}
-      intro={recovery ? "Press the button to choose a new password." : "Press the button to finish and sign in."}
-      links={recovery ? [["Get a new link", "/forgot-password"]] : [["Sign in to get a new link", "/sign-in"]]}
+      title={recovery ? "Choose a new password" : "Confirm your email"}
+      intro={recovery ? "Your other devices are signed out within an hour." : "Type your password again to finish."}
+      links={recovery ? [["Forgot your password?", "/forgot-password"]] : [["Sign in to get a new link", "/sign-in"], ["Forgot your password?", "/forgot-password"]]}
     >
       <AuthForm
         action={confirmLink}
-        button={recovery ? "Choose a new password" : "Confirm my email"}
-        busy="Checking"
+        button={recovery ? "Save password" : "Confirm my email"}
+        busy="Saving"
+        password="new"
         hidden={{ token_hash, type }}
       />
     </AuthPage>
