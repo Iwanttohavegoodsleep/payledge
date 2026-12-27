@@ -2,30 +2,19 @@
 
 import type { AuthError } from "@supabase/supabase-js";
 import { headers } from "next/headers";
+import type { FormState } from "@/components/auth-form";
 import { authMessage, passwordProblem } from "@/lib/auth/messages";
 import { createClient } from "@/lib/supabase/server";
-
-export type AuthState = {
-  error?: string;
-  /** The field the error is about. */
-  field?: "email" | "password";
-  /** Replaces the form: what happens next. */
-  notice?: string;
-  email?: string;
-  offerResend?: boolean;
-  /** Where to go now, with a full page load, so nothing typed stays in a hidden page. */
-  go?: string;
-};
 
 const text = (form: FormData, name: string) => {
   const value = form.get(name);
   return typeof value === "string" ? value : "";
 };
 
-function failed(error: AuthError, email?: string): AuthState {
+function failed(error: AuthError, email?: string): FormState {
   // Never log the error itself: it can hold the email address.
   if (!error.code || error.status === 500) console.error("Sign-in service failed:", error.name, error.code);
-  return { error: authMessage(error.code), email };
+  return { error: authMessage(error.code), values: email ? { email } : undefined };
 }
 
 /** This site's address, for links in mail. Supabase uses its own `site_url` if the address is not on its list. */
@@ -39,12 +28,12 @@ function mustHide(error: AuthError | null) {
   return error?.code === "over_email_send_rate_limit" || error?.code === "user_already_exists";
 }
 
-export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
+export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, "email").trim();
   const password = text(form, "password");
   if (!email) return { error: "Type your email address.", field: "email" };
   const problem = passwordProblem(password);
-  if (problem) return { error: problem, field: "password", email };
+  if (problem) return { error: problem, field: "password", values: { email } };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: await origin() } });
@@ -52,7 +41,7 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   return { notice: `We sent a link to ${email}, unless it already has an account. ${checkMail}` };
 }
 
-export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
+export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, "email").trim();
   if (!email) return { error: "Type your email address.", field: "email" };
   const supabase = await createClient();
@@ -65,13 +54,13 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   }
 
   const password = text(form, "password");
-  if (!password) return { error: "Type your password.", field: "password", email };
+  if (!password) return { error: "Type your password.", field: "password", values: { email } };
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { ...failed(error, email), offerResend: error.code === "email_not_confirmed" };
   return { go: "/" };
 }
 
-export async function forgotPassword(_: AuthState, form: FormData): Promise<AuthState> {
+export async function forgotPassword(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, "email").trim();
   if (!email) return { error: "Type your email address.", field: "email" };
   const supabase = await createClient();
@@ -84,7 +73,7 @@ export async function forgotPassword(_: AuthState, form: FormData): Promise<Auth
  * Uses the link from the mail, and always sets the password with it. Anyone can sign up with another person's address,
  * and Supabase keeps the first password, so only the person who got the mail may choose the one that works.
  */
-export async function confirmLink(_: AuthState, form: FormData): Promise<AuthState> {
+export async function confirmLink(_: FormState, form: FormData): Promise<FormState> {
   const password = text(form, "password");
   const problem = passwordProblem(password);
   if (problem) return { error: problem, field: "password" };
@@ -119,7 +108,7 @@ export async function confirmLink(_: AuthState, form: FormData): Promise<AuthSta
   return { go: "/" };
 }
 
-export async function signOut(): Promise<AuthState> {
+export async function signOut(): Promise<FormState> {
   const supabase = await createClient();
   // Only this device. The owner's other phone keeps working.
   const { error } = await supabase.auth.signOut({ scope: "local" });

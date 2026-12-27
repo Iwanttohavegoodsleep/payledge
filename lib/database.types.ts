@@ -45,7 +45,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_store":
+            "am_i_turned_off":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"create_store":
 { Args: { "owner_name": string,"store_name": string }; Returns: string
                            }
           }

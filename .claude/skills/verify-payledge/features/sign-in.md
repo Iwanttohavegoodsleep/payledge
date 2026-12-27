@@ -18,10 +18,10 @@ Nothing. Use a made-up address that ends in `@example.com`. Mail arrives at http
 
 1. On **Sign in**, press **Create an account**. Type an email and a password of at least 8 characters, and press **Create account**. The form goes away, and the page says that a link was sent, unless the address already has an account.
 2. Before opening the mail, sign in with the same email and password. It says "Confirm your email first. Open the link we sent you.", with the button **Send the link again**.
-3. Open the newest mail, and its link. On **Confirm your email**, type the password and press **Confirm my email**. **Your account is ready** appears, with the email at the top.
+3. Open the newest mail, and its link. On **Confirm your email**, type the password and press **Confirm my email**. **Set up your store** appears, with the email at the top.
 4. Reload. You are still signed in.
 5. Press **Sign out**. **Sign in** appears. The browser's Back button does not bring the account back.
-6. Press **Forgot your password?**, type the email and press **Email me a link**. Open the link in the mail, type a new password and press **Save password**. **Your account is ready** appears.
+6. Press **Forgot your password?**, type the email and press **Email me a link**. Open the link in the mail, type a new password and press **Save password**. **Set up your store** appears.
 7. Sign out. The old password gives "Wrong email or password. Check both, then try again." The new one works.
 
 ## Must not happen
