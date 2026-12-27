@@ -4,7 +4,7 @@ One short file per feature, so that anyone can find it in the app and check it. 
 
 ## Guides
 
-None yet. The first one comes with the sign-in ticket.
+- [sign-in.md](sign-in.md): make an account, sign in and out, choose a new password
 
 ## How to write one
 

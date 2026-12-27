@@ -276,5 +276,6 @@ The demo accepts one documented CSV format: `date,reference,amount,description`,
 ## Services
 
 - **AI:** Google Gemini, called only from `lib/extract.ts`. Local work and tests use a fake one. Google may use free-tier content to improve its products, so no real receipts until paid billing is on.
+- **Sign-in:** links in mail open `/auth/confirm`, which needs a button press, because mail apps open links to scan them. Changing a password needs a link from the mail or the current password, because staff share phones.
 - **Email:** Mailpit catches all mail locally. Online, invites need an SMTP account, because Supabase's own sender only reaches project members.
 - **Hosting:** Vercel and hosted Supabase. The free plans are for the demo only.
