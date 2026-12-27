@@ -95,6 +95,9 @@ test("a photo can be taken again, also with the same file", async ({ page }) => 
   const again = await preview(page).getAttribute("src");
   await pick(page, "Choose from gallery", red);
   await expect(preview(page)).not.toHaveAttribute("src", again!);
+  // A browser stays silent when the same file is chosen twice, unless the field is empty. Playwright doesn't, so look.
+  const fields = page.locator('input[type="file"]');
+  expect(await fields.evaluateAll((all: HTMLInputElement[]) => all.map(({ value }) => value))).toEqual(["", ""]);
 });
 
 test("a slow photo does not replace one that was chosen after it", async ({ page }) => {
