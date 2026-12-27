@@ -80,7 +80,7 @@ create type pay_status  as enum ('draft','accepted','needs_review','duplicate','
 
 create table stores (
   id uuid primary key default gen_random_uuid(),
-  name text not null check (length(trim(name)) between 1 and 80),
+  name text not null check (length(trim(name)) between 1 and 80 and name ~ '\S'),
   timezone text not null default 'Asia/Manila',
   created_at timestamptz not null default now()
 );
@@ -89,7 +89,7 @@ create table store_members (            -- user_id as key: one store per person 
   user_id uuid primary key references auth.users on delete restrict,
   store_id uuid not null references stores,
   role member_role not null,
-  display_name text not null,
+  display_name text not null check (length(trim(display_name)) between 1 and 80 and display_name ~ '\S'),
   active boolean not null default true,
   unique (store_id, user_id)
 );
