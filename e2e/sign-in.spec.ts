@@ -1,24 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { admin, alert, expectNormalSession, mailLink, newEmail, password, readSession } from "./helpers";
 
-const mailbox = "http://127.0.0.1:54324/api/v1";
-const password = "correct-horse-1";
-const newEmail = () => `${randomUUID()}@example.com`;
-const admin = () =>
-  createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
-
-/** The link in the newest mail to this address, once `count` mails have arrived. */
-async function mailLink(email: string, count = 1) {
-  let id = "";
-  await expect(async () => {
-    const found = await (await fetch(`${mailbox}/search?query=${encodeURIComponent(`to:"${email}"`)}`)).json();
-    expect(found.messages).toHaveLength(count);
-    id = found.messages[0].ID;
-  }).toPass({ timeout: 10_000 });
-  const { HTML } = await (await fetch(`${mailbox}/message/${id}`)).json();
-  return (HTML as string).match(/href="([^"]+)"/)![1].replaceAll("&amp;", "&");
-}
 
 async function makeOwner() {
   const email = newEmail();
@@ -34,7 +17,6 @@ async function signIn(page: Page, email: string, secret = password) {
 }
 
 const ready = (page: Page) => page.getByRole("heading", { name: "Set up your store" });
-const alert = (page: Page) => page.locator("main").getByRole("alert");
 
 test("an owner signs up, confirms, reloads, signs out and signs in again", async ({ page }) => {
   const email = newEmail();
@@ -149,21 +131,6 @@ test("signing up twice, or with a known address, shows the normal answer", async
     }
   }
 });
-
-/** The session cookie, unpacked. */
-async function readSession(page: Page) {
-  const cookies = (await page.context().cookies()).filter(({ name }) => /-auth-token(\.\d+)?$/.test(name));
-  cookies.sort((a, b) => a.name.localeCompare(b.name));
-  const packed = cookies.map(({ value }) => value).join("").replace("base64-", "");
-  return { cookies, session: JSON.parse(Buffer.from(packed, "base64url").toString()) };
-}
-
-/** A session from a mail link could change the password without the current one, so none may be left over. */
-async function expectNormalSession(page: Page) {
-  const { access_token } = (await readSession(page)).session;
-  const { amr } = JSON.parse(Buffer.from(access_token.split(".")[1], "base64url").toString());
-  expect(amr.map(({ method }: { method: string }) => method)).toEqual(["password"]);
-}
 
 /** Makes the browser's access token look old, so the app must ask Supabase for a new one. */
 async function expireToken(page: Page) {

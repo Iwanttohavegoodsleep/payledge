@@ -10,6 +10,8 @@ export type FormState = {
   field?: string;
   /** Replaces the form: what happens next. */
   notice?: string;
+  /** Shown above the form, which is empty again for the next one. */
+  sent?: string;
   /** What was typed, to show it again. Never a password. */
   values?: Record<string, string>;
   offerResend?: boolean;
@@ -24,7 +26,7 @@ type Props = {
   email?: boolean;
   /** "new" also shows the rule, and lets the phone suggest a password. */
   password?: "current" | "new";
-  names?: { name: string; label: string; autoComplete: string }[];
+  names?: { name: string; label: string; autoComplete: string; type?: "email" }[];
   hidden?: Record<string, string>;
   quiet?: boolean;
 };
@@ -63,16 +65,23 @@ function Form({ action, button, busy, email, password, names = [], hidden = {}, 
 
   return (
     <form action={submit} className="grid gap-4">
+      {state.sent && (
+        <p role="status" className="wrap-anywhere">
+          {state.sent}
+        </p>
+      )}
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      {names.map(({ name, label, autoComplete }) => (
+      {names.map(({ name, label, autoComplete, type }) => (
         <div key={name} className="grid gap-1.5">
           <label htmlFor={`${id}-${name}`}>{label}</label>
           <Input
             id={`${id}-${name}`}
             name={name}
+            type={type}
             autoComplete={autoComplete}
+            {...(type === "email" && { autoCapitalize: "none", spellCheck: false })}
             required
             defaultValue={state.values?.[name]}
             {...problem(name)}

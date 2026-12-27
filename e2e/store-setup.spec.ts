@@ -1,34 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
+import { admin, heading, join, signInNew } from "./helpers";
 
-const password = "correct-horse-1";
-const admin = () =>
-  createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
-
-/** Signs a new person in, and waits for the page they land on. */
-async function signInNew(page: Page, prepare?: (id: string) => Promise<void>) {
-  const email = `${randomUUID()}@example.com`;
-  const { data, error } = await admin().auth.admin.createUser({ email, password, email_confirm: true });
-  expect(error).toBeNull();
-  await prepare?.(data.user!.id);
-  await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
-  return data.user!.id;
-}
-
-/** Puts someone in a new store, as an invitation will. */
-async function join(user_id: string, active: boolean) {
-  const store = await admin().from("stores").insert({ name: "Made-up Store" }).select("id").single();
-  expect(store.error).toBeNull();
-  const row = { user_id, store_id: store.data!.id, role: "cashier", display_name: "Ana", active };
-  expect((await admin().from("store_members").insert(row)).error).toBeNull();
-}
-
-const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 const storeName = (page: Page) => page.getByLabel("Store name");
 const ownerName = (page: Page) => page.getByLabel("Your name");
 
