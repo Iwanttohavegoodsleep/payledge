@@ -30,7 +30,7 @@ Open [docs/design/cashier.html](docs/design/cashier.html) and [docs/design/owner
 | `destructive` | `#b4442c` | a problem: reused, or not readable |
 | `success` | `#2f7d57` | arrived |
 
-The camera screen is the only dark one: `camera` (`#111113`), with white icons and `camera-foreground` (`#b9b9c0`) for the hint.
+There is no camera screen: **Take photo** opens the phone's own camera.
 
 ## Type
 

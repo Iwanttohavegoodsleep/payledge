@@ -15,8 +15,6 @@
   --color-canvas: var(--canvas);
   --color-faint: var(--faint);
   --color-bar: var(--bar);
-  --color-camera: var(--camera);
-  --color-camera-foreground: var(--camera-foreground);
   --color-success: var(--success);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-background: var(--background);
@@ -71,8 +69,6 @@
   --input: #8a8a92;
   --faint: #c9c9ce;
   --bar: #dfdfe3;
-  --camera: #111113;
-  --camera-foreground: #b9b9c0;
   --ring: #18181a;
   --radius: 0.75rem;
 }
