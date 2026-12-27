@@ -1,6 +1,6 @@
 # Payledge
 
-Payledge helps small stores in the Philippines check e-wallet and bank payments. A cashier photographs the customer's receipt, Payledge reads it and blocks a receipt that was already used, and the owner compares the day with their statement.
+Payledge helps small stores in the Philippines check e-wallet and bank payments. A cashier photographs the customer's receipt, Payledge reads it and blocks a receipt that was already used, and the owner gets a list to search with the day's total.
 
 It is being built. [docs/plan.md](docs/plan.md) says what it will do and how.
 
@@ -72,7 +72,7 @@ Press Ctrl+C where `npm run dev` runs, then:
         git switch -c ana/sc-123/short-title
 
 5. Build only what the ticket says, and check it.
-6. Open a PR, and move the ticket to In Review. Someone else approves it.
+6. Open a PR, and move the ticket to In Review. The repo owner approves it.
 7. After the merge, move it to Done, and move the tickets that waited only for it to To Do.
 
 Nobody can push to `main` directly.

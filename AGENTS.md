@@ -6,7 +6,7 @@ To build a ticket, follow the build-ticket skill (`.claude/skills/build-ticket/S
 
 ## Data and security
 
-- Payment status changes only inside database functions. Never insert or update `payments`, `shifts`, `payment_events` or statement tables from app code.
+- Payment status changes only inside database functions. Never insert or update `payments` from app code.
 - Every new table gets RLS and a test that another store can't read or change its rows.
 - The Supabase secret key is used only in `lib/supabase/admin.ts`, which imports `server-only`.
 - Roles come from `store_members`, never from user metadata, which users can edit.
