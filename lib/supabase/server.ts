@@ -14,8 +14,9 @@ export async function createClient() {
 export function clientWith(store: CookieStore) {
   const { url, key } = supabaseEnv();
   return createServerClient<Database>(url, key, {
-    // Without a limit, people would look at "Loading" for a minute when the database is down.
-    db: { timeout: 8000 },
+    // When the database is down, people see an error with "Try again" after 8 seconds at most. The limit is for each
+    // attempt, so there is only one.
+    db: { timeout: 8000, retry: false },
     cookies: {
       getAll: () => store.getAll(),
       setAll(items) {

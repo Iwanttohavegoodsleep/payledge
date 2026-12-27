@@ -24,7 +24,8 @@ It opens by itself after signing in, for as long as there is no store. Every oth
 - A name of only spaces is saved. It says "Type the name of your store." or "Type your name."
 - A name over 80 characters is saved. It says "Use at most 80 characters."
 - A double tap, or **Create store** in two tabs, makes two stores. The second tab opens the first store.
-- What was typed is lost after an error.
+- What was typed is lost after an error, or when the connection drops.
+- A database that is down looks like "no store", or leaves "Loading" for more than about 8 seconds. It says "This page didn't load", and **Try again** works.
 - A member who was turned off can make a store. They see **Your access is turned off**.
 
 ## Rows

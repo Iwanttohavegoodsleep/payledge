@@ -47,6 +47,12 @@ test("an owner sets up a store once", async ({ page }) => {
   await page.getByRole("button", { name: "Create store" }).click();
   await expect(page.locator("main").getByRole("alert")).toHaveText("Use at most 80 characters.");
 
+  await storeName(page).fill("Made-up Store");
+  await ownerName(page).fill("   ");
+  await page.getByRole("button", { name: "Create store" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Type your name.");
+  await ownerName(page).fill("Nena");
+
   const longest = "W".repeat(80);
   await storeName(page).fill(longest);
   await page.getByRole("button", { name: "Create store" }).click();
@@ -56,6 +62,20 @@ test("an owner sets up a store once", async ({ page }) => {
   await expect(heading(page, longest)).toBeVisible();
   await page.goto("/setup");
   await expect(page).toHaveURL("/");
+});
+
+test("a lost connection keeps what was typed", async ({ page, context }) => {
+  await signInNew(page);
+  await storeName(page).fill("Made-up Store");
+  await ownerName(page).fill("Nena");
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Create store" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Check your connection, then try again.");
+  await expect(storeName(page)).toHaveValue("Made-up Store");
+  await expect(ownerName(page)).toHaveValue("Nena");
+  await context.setOffline(false);
+  await page.getByRole("button", { name: "Create store" }).click();
+  await expect(heading(page, "Made-up Store")).toBeVisible();
 });
 
 test("two tabs and a double tap make one store", async ({ page, context }) => {

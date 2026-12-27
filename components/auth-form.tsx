@@ -37,7 +37,19 @@ export function AuthForm(props: Props) {
 }
 
 function Form({ action, button, busy, email, password, names = [], hidden = {}, quiet }: Props) {
-  const [state, submit, pending] = useActionState(action, {});
+  const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData): Promise<FormState> => {
+    try {
+      return await action(previous, form);
+    } catch (error) {
+      // The browser throws a TypeError when it can't reach the server. Anything else, such as a redirect, is for Next.js.
+      if (!(error instanceof TypeError)) throw error;
+      const typed = ["email", ...names.map(({ name }) => name)];
+      return {
+        error: "Check your connection, then try again.",
+        values: Object.fromEntries(typed.map((name) => [name, String(form.get(name) ?? "")])),
+      };
+    }
+  }, {});
   const id = useId();
   useEffect(() => {
     if (state.go) window.location.replace(state.go);
