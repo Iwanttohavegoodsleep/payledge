@@ -1,0 +1,89 @@
+"use client";
+
+import { ChevronDown } from "lucide-react";
+import { startTransition, useActionState, useId, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { needsName, providers, type CheckState } from "@/lib/check";
+import { toCentavos, toPesos } from "@/lib/money";
+
+type Values = { amount: string; reference: string; provider: string; name: string };
+type Props = { action: (state: CheckState, form: FormData) => Promise<CheckState>; start: Values };
+
+/** What the AI read, to compare with the photo and fix. */
+export function CheckForm({ action, start }: Props) {
+  const [values, setValues] = useState(start);
+  const [state, submit, pending] = useActionState(async (previous: CheckState, form: FormData): Promise<CheckState> => {
+    try {
+      return await action(previous, form);
+    } catch (error) {
+      // The browser throws a TypeError when it can't reach the server. Anything else, such as a redirect, is for Next.js.
+      if (!(error instanceof TypeError)) throw error;
+      return { error: "Check your connection, then try again." };
+    }
+  }, {});
+  // Not `action` on the form: React then resets the fields, and "Paid with" would show the old choice again.
+  function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    startTransition(() => submit(form));
+  }
+  const id = useId();
+  const centavos = toCentavos(values.amount);
+
+  const field = (name: keyof Values) => ({
+    id: `${id}-${name}`,
+    name,
+    value: values[name],
+    onChange: ({ target }: { target: { value: string } }) => setValues((now) => ({ ...now, [name]: target.value })),
+    ...(state.field === name && { "aria-invalid": true, "aria-describedby": `${id}-error` }),
+  });
+  const label = (name: keyof Values, text: string) => <label htmlFor={`${id}-${name}`}>{text}</label>;
+
+  return (
+    <form onSubmit={send} noValidate className="grid gap-4">
+      <div className="grid gap-1.5">
+        {label("amount", "Amount in pesos")}
+        <Input {...field("amount")} inputMode="decimal" autoComplete="off" required className="tabular-nums" />
+      </div>
+      <div className="grid gap-1.5">
+        {label("reference", "Reference number")}
+        <Input {...field("reference")} autoComplete="off" autoCapitalize="characters" spellCheck={false} required className="tabular-nums" />
+      </div>
+      <div className="grid gap-1.5">
+        {label("provider", "Paid with")}
+        <div className="relative">
+          <select
+            {...field("provider")}
+            required
+            className="h-11 w-full appearance-none rounded-lg border border-input bg-background pr-10 pl-3 text-base outline-2 -outline-offset-2 outline-transparent hover:bg-muted focus-visible:outline-ring aria-invalid:border-destructive"
+          >
+            <option value="" disabled>
+              Choose
+            </option>
+            {Object.entries(providers).map(([value, text]) => (
+              <option key={value} value={value}>
+                {text}
+              </option>
+            ))}
+          </select>
+          <ChevronDown aria-hidden className="pointer-events-none absolute top-3.5 right-3 size-4 text-muted-foreground" />
+        </div>
+      </div>
+      {needsName(values.provider) && (
+        <div className="grid gap-1.5">
+          {label("name", values.provider === "bank" ? "Name of the bank" : "Name of the app")}
+          <Input {...field("name")} autoComplete="off" required />
+        </div>
+      )}
+      {state.error && (
+        <p role="alert" id={`${id}-error`} className="text-destructive">
+          {state.error}
+        </p>
+      )}
+      <Button type="submit" size="lg" disabled={pending}>
+        {pending ? "Saving" : centavos ? `Save ${toPesos(centavos)}` : "Save"}
+      </Button>
+    </form>
+  );
+}

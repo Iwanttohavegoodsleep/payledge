@@ -7,7 +7,6 @@ import { requireMember } from "@/lib/auth/member";
 
 export const metadata: Metadata = { title: "Scan a receipt | Payledge" };
 
-// Nothing links here yet. The ticket that uploads and checks the photo adds the way in.
 async function Scan() {
   await requireMember();
   return (

@@ -15,7 +15,7 @@ It opens by itself after signing in, for as long as there is no store. Every oth
 ## Steps
 
 1. On **Set up your store**, type a store name and your name, and press **Create store**.
-2. The home page opens, with the store's name and "No receipts yet."
+2. The home page opens, with the store's name and a round **Scan a receipt** button.
 3. Reload. The store is still there.
 4. Open `/setup`. You go back to the home page.
 

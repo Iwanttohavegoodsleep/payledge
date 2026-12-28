@@ -16,7 +16,7 @@ An owner with a store. See [store-setup.md](store-setup.md). Use another browser
 
 1. Open **Staff**. It says "No cashiers yet".
 2. Type a name and an `@example.com` address, and press **Send invite**. It says "We sent an invite to ...", the form is empty again, and the cashier is in the list with "Not joined yet".
-3. On the cashier's phone, open the link in the mail. On **Join your store**, type a password and press **Join**. The cashier's home page opens, with their name, the store's name and "You have no receipts yet."
+3. On the cashier's phone, open the link in the mail. On **Join your store**, type a password and press **Join**. The cashier's home page opens, with their name, the store's name and a round **Scan a receipt** button.
 4. Sign the cashier out, and in again with the email and the new password.
 5. Reload **Staff**. "Not joined yet" is gone.
 

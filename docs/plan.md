@@ -167,10 +167,11 @@ The secret key lives in one file, `lib/supabase/admin.ts`, marked `server-only`.
 ### How `confirm_payment` decides
 
 ```
-lock the row; is it a draft, and did the caller make it?
-  reference already saved in this store + provider? --> duplicate, link to the first one
-  otherwise                                         --> saved
-if the unique index refuses the save (two at once)  --> duplicate
+lock the row; did the caller make it?
+  not a draft any more                     --> change nothing, give its status
+  try to save                              --> saved
+  the unique index refuses, because the
+  reference is saved in this store already --> duplicate, link to the first one
 ```
 
 Known limit: two different banks, or two "other" wallets, that show the same reference count as a duplicate. The app name isn't part of the check, because the AI may write one bank's name in two ways, and a reused receipt would then pass.

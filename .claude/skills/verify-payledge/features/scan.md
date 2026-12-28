@@ -2,9 +2,7 @@
 
 ## What it does
 
-A cashier or owner takes a photo of a receipt, or chooses one from the phone. The browser makes it small before anything is sent.
-
-It stops at the preview for now: nothing is uploaded or saved.
+A cashier or owner takes a photo of a receipt, or chooses one from the phone. The browser makes it small, the server saves it, and the AI reads it. The person compares the values with the photo, fixes them and saves.
 
 ## Start from
 
@@ -12,7 +10,9 @@ Someone with a store. See [store-setup.md](store-setup.md) for an owner and [sta
 
 ## How to get there
 
-Open `/scan` by hand. No page links to it yet.
+On the home page, press the round **Scan a receipt** button. Each receipt has its own address, `/scan/<payment id>`.
+
+Without a Gemini key, put `GEMINI_STAND_IN=good` in the shell before `npm run verify start`. Every photo then reads as ₱480.00, reference 9018 4421 0093, GCash.
 
 ## Steps
 
@@ -22,6 +22,11 @@ Open `/scan` by hand. No page links to it yet.
 4. Press **Take it again**, and pick another. The new one replaces the old one.
 5. Press **Choose from gallery**, and pick a screenshot. It shows.
 6. Press **Back**, then go to `/scan` with the browser's Back button. The photo is gone.
+7. Choose a photo again and press **Use this photo**. "Same as the photo?" opens, with the photo and three values: **Amount in pesos**, **Reference number** and **Paid with**.
+8. Press **Zoom in**, move the photo around, and press **Zoom out**.
+9. Change the amount to `1,480.50`. The button says **Save ₱1,480.50**. Press it. "Receipt saved" shows. Reload: ₱1,480.50 is still there.
+10. Press **Scan another**, use any photo, and save it with the same reference number, written with other spaces or dashes. "Already used" shows, and **See the first one** opens the first receipt.
+11. Choose **Bank** or **Other wallet**. A field for the name appears, and it must be filled in.
 
 To check the small file on a computer, open the photo's address (`blob:...`, on the image) in a new tab and save it. It is a JPEG of at most 1600 px on the long side, with its small text still readable and no place in its properties.
 
@@ -31,10 +36,16 @@ To check the small file on a computer, open the photo's address (`blob:...`, on 
 - Closing the camera or the gallery without choosing removes the photo that was there.
 - A photo is on its side, mirrored, or has black where a screenshot was see-through.
 - Someone signed out, or without a store, sees the page.
+- Someone else saves the receipt. The owner sees "Not checked yet", and another store "There is no receipt here".
+- An entry is saved without an amount, a reference number or what it was paid with.
+- A double tap, or sending again after a lost connection, makes a second entry.
+- The screen says that money was received.
 
 ## Rows
 
-None. Nothing is stored yet.
+    select status, amount_centavos, reference_number, provider, provider_name, duplicate_of, ai_result from payments order by captured_at;
+
+`ai_result` keeps what the AI read, also after a value was changed.
 
 ## Watch out
 

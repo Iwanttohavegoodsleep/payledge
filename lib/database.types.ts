@@ -86,6 +86,9 @@ isOneToOne: false
             "am_i_turned_off":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"confirm_payment":
+{ Args: { "new_amount": number,"new_provider": Database["public"]['Enums']["provider"],"new_provider_name": string,"new_reference": string,"payment_id": string }; Returns: Database["public"]['Enums']["pay_status"]
+                           },
 "create_store":
 { Args: { "owner_name": string,"store_name": string }; Returns: string
                            },
