@@ -112,11 +112,19 @@ test("a lost connection keeps the photo and the values, and trying again saves o
   await expect(alert(page)).toHaveText("Check your connection, then try again.");
   await page.context().setOffline(false);
   // The receipt is saved, but the answer is lost.
-  await page.route("**/scan/*", async (route) => {
-    await route.fetch();
-    await route.abort();
-  }, { times: 1 });
+  let once = false;
+  const lost = new Promise<void>((done) =>
+    page.route("**/scan/*", async (route) => {
+      if (route.request().method() !== "POST" || once) return route.fallback();
+      once = true;
+      await route.fetch();
+      await route.abort();
+      done();
+    }),
+  );
   await page.getByRole("button", { name: "Save ₱99.00" }).click();
+  // The message of the try before is still there, so it can't tell when this one is over.
+  await lost;
   await expect(alert(page)).toHaveText("Check your connection, then try again.");
   const saved = await admin().from("payments").select("status, amount_centavos").eq("created_by", user);
   expect(saved.data).toEqual([{ status: "saved", amount_centavos: 9900 }]);
