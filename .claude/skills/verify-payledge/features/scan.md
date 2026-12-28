@@ -28,6 +28,16 @@ Without a Gemini key, put `GEMINI_STAND_IN=good` in the shell before `npm run ve
 10. Press **Scan another**, use any photo, and save it with the same reference number, written with other spaces or dashes. "Already used" shows, and **See the first one** opens the first receipt.
 11. Press **Scan another**, use any photo, and choose **Bank** or **Other wallet**. An empty field for the name appears, and it must be filled in.
 
+## When the AI fails
+
+Test each stand-in failure (`GEMINI_STAND_IN=blurry`, `timeout`, `limit_reached`, `bad_json`) and a non-receipt photo:
+
+1. **Blurry (`GEMINI_STAND_IN=blurry`):** Scan a photo. "The photo is hard to read" shows with the reason. Type the amount, reference and provider, and save. "Receipt saved" shows with **Typed by hand**.
+2. **Not a receipt:** On a draft where `is_receipt` is `false`, "Is this a receipt?" shows. Press **Discard draft**: "This receipt was removed" shows, and the row stays in `payments` with `status = 'removed'`.
+3. **Timeout (`GEMINI_STAND_IN=timeout`):** Scan a photo. "Reading timed out" shows. Switch to `GEMINI_STAND_IN=good` (or press **Try reading again**): `POST /api/receipts/<id>/extract` reads the stored photo, prefills the fields, and counts toward `stores.ai_reads`.
+4. **Limit reached (`GEMINI_STAND_IN=limit_reached` or 200 daily reads):** "Reading limit reached" shows. Type the details by hand and save; it is marked **Typed by hand**.
+5. **Unfinished drafts after signing in again:** Leave a draft open, sign out, and sign back in. On `/`, **Unfinished drafts** lists the draft with a link back to `/scan/<id>` and a **Discard** button.
+
 To check the small file on a computer, open the photo's address (`blob:...`, on the image) in a new tab and save it. It is a JPEG of at most 1600 px on the long side, with its small text still readable and no place in its properties.
 
 ## Must not happen

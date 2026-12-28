@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "payments": {
                   Row: {
-                    "ai_model": string | null,"ai_result": Json | null,"amount_centavos": number | null,"arrived_at": string | null,"arrived_by": string | null,"captured_at": string,"created_by": string,"duplicate_of": string | null,"id": string,"image_path": string | null,"paid_at": string | null,"provider": Database["public"]['Enums']["provider"] | null,"provider_name": string | null,"reference_key": string | null,"reference_number": string | null,"removed_at": string | null,"removed_by": string | null,"status": Database["public"]['Enums']["pay_status"],"store_id": string
+                    "ai_model": string | null,"ai_problem": string | null,"ai_result": Json | null,"amount_centavos": number | null,"arrived_at": string | null,"arrived_by": string | null,"captured_at": string,"created_by": string,"duplicate_of": string | null,"id": string,"image_path": string | null,"paid_at": string | null,"provider": Database["public"]['Enums']["provider"] | null,"provider_name": string | null,"reference_key": string | null,"reference_number": string | null,"removed_at": string | null,"removed_by": string | null,"status": Database["public"]['Enums']["pay_status"],"store_id": string,"typed_by_hand": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "ai_model"?: string | null,"ai_result"?: Json | null,"amount_centavos"?: number | null,"arrived_at"?: string | null,"arrived_by"?: string | null,"captured_at"?: string,"created_by": string,"duplicate_of"?: string | null,"id": string,"image_path"?: string | null,"paid_at"?: string | null,"provider"?: Database["public"]['Enums']["provider"] | null,"provider_name"?: string | null,"reference_key"?: never,"reference_number"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"status"?: Database["public"]['Enums']["pay_status"],"store_id": string
+                    "ai_model"?: string | null,"ai_problem"?: string | null,"ai_result"?: Json | null,"amount_centavos"?: number | null,"arrived_at"?: string | null,"arrived_by"?: string | null,"captured_at"?: string,"created_by": string,"duplicate_of"?: string | null,"id": string,"image_path"?: string | null,"paid_at"?: string | null,"provider"?: Database["public"]['Enums']["provider"] | null,"provider_name"?: string | null,"reference_key"?: never,"reference_number"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"status"?: Database["public"]['Enums']["pay_status"],"store_id": string,"typed_by_hand"?: boolean
                   }
                   Update: {
-                    "ai_model"?: string | null,"ai_result"?: Json | null,"amount_centavos"?: number | null,"arrived_at"?: string | null,"arrived_by"?: string | null,"captured_at"?: string,"created_by"?: string,"duplicate_of"?: string | null,"id"?: string,"image_path"?: string | null,"paid_at"?: string | null,"provider"?: Database["public"]['Enums']["provider"] | null,"provider_name"?: string | null,"reference_key"?: never,"reference_number"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"status"?: Database["public"]['Enums']["pay_status"],"store_id"?: string
+                    "ai_model"?: string | null,"ai_problem"?: string | null,"ai_result"?: Json | null,"amount_centavos"?: number | null,"arrived_at"?: string | null,"arrived_by"?: string | null,"captured_at"?: string,"created_by"?: string,"duplicate_of"?: string | null,"id"?: string,"image_path"?: string | null,"paid_at"?: string | null,"provider"?: Database["public"]['Enums']["provider"] | null,"provider_name"?: string | null,"reference_key"?: never,"reference_number"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"status"?: Database["public"]['Enums']["pay_status"],"store_id"?: string,"typed_by_hand"?: boolean
                   }
                   Relationships: [
                     {
@@ -92,9 +92,20 @@ isOneToOne: false
 "create_store":
 { Args: { "owner_name": string,"store_name": string }; Returns: string
                            },
+"discard_draft":
+{ Args: { "payment_id": string }; Returns: Database["public"]['Enums']["pay_status"]
+                           },
 "list_cashiers":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"email": string,"joined": boolean,"user_id": string
+            }[]
+                           },
+"record_extraction_problem":
+{ Args: { "payment_id": string,"problem": string }; Returns: undefined
+                           },
+"retry_receipt":
+{ Args: { "member_id": string,"payment_id": string }; Returns: {
+              "is_draft": boolean,"may_read": boolean,"photo_path": string,"reading": Json
             }[]
                            },
 "save_extraction":

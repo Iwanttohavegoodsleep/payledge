@@ -143,3 +143,91 @@ test("a strange receipt time is left out, and does not stop the saving", async (
     assert.equal((await rowOf(id)).paid_at, null);
   }
 });
+
+test("confirm_payment marks entries typed without a usable AI reading as typed_by_hand", async () => {
+  const noReading = await draft(a, a.cashier);
+  assert.equal((await confirm(a.cashier, noReading)).data, "saved");
+  assert.equal((await rowOf(noReading)).typed_by_hand, true);
+
+  const notReceipt = await draft(a, a.cashier, {
+    is_receipt: false,
+    amount_centavos: null,
+    reference_number: null,
+    provider: null,
+    provider_name: null,
+    paid_at: null,
+    unreadable_reasons: ["Not a payment receipt"],
+  });
+  assert.equal((await confirm(a.cashier, notReceipt)).data, "saved");
+  assert.equal((await rowOf(notReceipt)).typed_by_hand, true);
+
+  const blurry = await draft(a, a.cashier, {
+    is_receipt: true,
+    amount_centavos: null,
+    reference_number: null,
+    provider: "gcash",
+    provider_name: "GCash",
+    paid_at: null,
+    unreadable_reasons: ["Photo is blurry"],
+  });
+  assert.equal((await confirm(a.cashier, blurry)).data, "saved");
+  assert.equal((await rowOf(blurry)).typed_by_hand, true);
+
+  const good = await draft(a, a.cashier, {
+    is_receipt: true,
+    amount_centavos: 48000,
+    reference_number: "9018 4421 0093",
+    provider: "gcash",
+    provider_name: "GCash",
+    paid_at: null,
+    unreadable_reasons: [],
+  });
+  assert.equal((await confirm(a.cashier, good)).data, "saved");
+  assert.equal((await rowOf(good)).typed_by_hand, false);
+});
+
+test("discard_draft marks a draft removed, keeps the row, and refuses everyone else", async () => {
+  const id = await draft(a, a.cashier);
+  const removedStore = await makeStore();
+  const inactiveOwn = await draft(removedStore, removedStore.cashier);
+  assert.equal(
+    (await admin.from("store_members").update({ active: false }).eq("user_id", removedStore.cashier.id)).error,
+    null,
+  );
+
+  for (const [person, payment] of [
+    [a.owner, id],
+    [b.owner, id],
+    [b.cashier, id],
+    [await makePerson(), id],
+    [{ client: visitor() }, id],
+    [removedStore.cashier, inactiveOwn],
+    [a.cashier, randomUUID()],
+    [{ client: admin }, id],
+  ] as const) {
+    assert.equal((await person.client.rpc("discard_draft", { payment_id: payment })).error?.code, "42501");
+  }
+  assert.equal((await rowOf(id)).status, "draft");
+
+  const first = await a.cashier.client.rpc("discard_draft", { payment_id: id });
+  assert.equal(first.error, null);
+  assert.equal(first.data, "removed");
+  const after = await rowOf(id);
+  assert.equal(after.status, "removed");
+  assert.equal(after.removed_by, a.cashier.id);
+  assert.ok(after.removed_at);
+
+  // Idempotent on a second call.
+  const second = await a.cashier.client.rpc("discard_draft", { payment_id: id });
+  assert.equal(second.error, null);
+  assert.equal(second.data, "removed");
+  assert.deepEqual(await rowOf(id), after);
+
+  // Does not change an already saved payment.
+  const savedId = await draft(a, a.cashier);
+  assert.equal((await confirm(a.cashier, savedId)).data, "saved");
+  const kept = await a.cashier.client.rpc("discard_draft", { payment_id: savedId });
+  assert.equal(kept.error, null);
+  assert.equal(kept.data, "saved");
+  assert.equal((await rowOf(savedId)).status, "saved");
+});

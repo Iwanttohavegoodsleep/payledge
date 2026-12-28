@@ -26,3 +26,18 @@ export async function confirmPayment(id: string, _: CheckState, form: FormData):
   refresh();
   return {};
 }
+
+export type DiscardState = { error?: string };
+
+/** Discards a draft by marking it removed while keeping the row and photo. */
+export async function discardDraft(id: string): Promise<DiscardState> {
+  await requireMember();
+  const { error } = await (await createClient()).rpc("discard_draft", { payment_id: id });
+  if (error?.code === "42501") return { error: "Only the person who took this photo can discard it." };
+  if (error) {
+    console.error("Discarding a draft failed:", error.code);
+    return { error: "We couldn't discard this draft. Try again in a minute." };
+  }
+  refresh();
+  return {};
+}

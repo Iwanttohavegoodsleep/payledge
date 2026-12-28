@@ -3,14 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { z } from "zod";
-import { confirmPayment } from "@/app/(app)/scan/actions";
+import { confirmPayment, discardDraft } from "@/app/(app)/scan/actions";
 import { CheckForm } from "@/components/check-form";
+import { DraftActions } from "@/components/draft-actions";
 import { ReceiptPaper } from "@/components/receipt-paper";
 import { ResultHeading } from "@/components/result-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { ZoomPhoto } from "@/components/zoom-photo";
 import { requireMember } from "@/lib/auth/member";
-import { needsName, paidWith } from "@/lib/check";
+import { draftNotice, needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
 import { photoLink } from "@/lib/receipts";
@@ -42,47 +43,40 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
     const reading = receiptExtractionSchema.safeParse(payment.ai_result).data;
     // The AI also gives a name for GCash and Maya. Only a bank or another app needs one.
     const name = (reading?.provider && needsName(reading.provider) && reading.provider_name) || "";
-    const complete =
-      reading?.amount_centavos && reading.reference_number && reading.provider && (name || !needsName(reading.provider));
+    const notice = draftNotice(reading, payment.ai_problem);
+    const mine = payment.created_by === userId;
     return (
       <Screen photo={payment.photo}>
         <div className="grid gap-1.5">
-          <h1 className="text-lg font-medium tracking-tight">
-            {payment.created_by !== userId
-              ? "Not checked yet"
-              : complete
-                ? "Same as the photo?"
-                : reading && !reading.is_receipt
-                  ? "Is this a receipt?"
-                  : "Type what the photo shows"}
-          </h1>
-          <p className="text-muted-foreground">
-            {payment.created_by !== userId
-              ? "The person who took this photo still has to check and save it."
-              : complete
-                ? "Compare each value with the photo, and fix what is wrong."
-                : reading && !reading.is_receipt
-                  ? "We couldn't find a payment in this photo. If there is one, type what it shows."
-                  : "We couldn't read all of it. Fill in what is missing, or scan the receipt again."}
+          <h1 className="text-lg font-medium tracking-tight">{mine ? notice.heading : "Not checked yet"}</h1>
+          <p className={mine && notice.problem ? "text-destructive" : "text-muted-foreground"}>
+            {mine ? notice.body : "The person who took this photo still has to check and save it."}
           </p>
         </div>
-        {payment.created_by === userId && (
-          <CheckForm
-            action={confirmPayment.bind(null, id)}
-            start={{
-              amount: reading?.amount_centavos ? (reading.amount_centavos / 100).toFixed(2) : "",
-              reference: reading?.reference_number ?? "",
-              provider: reading?.provider ?? "",
-              name,
-            }}
-          />
+        {mine ? (
+          <>
+            <CheckForm
+              key={payment.ai_model ?? "none"}
+              action={confirmPayment.bind(null, id)}
+              start={{
+                amount: reading?.amount_centavos ? (reading.amount_centavos / 100).toFixed(2) : "",
+                reference: reading?.reference_number ?? "",
+                provider: reading?.provider ?? "",
+                name,
+              }}
+            />
+            <div className="grid gap-2">
+              <Link href="/scan" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+                Scan again
+              </Link>
+              <DraftActions id={id} canRetry={notice.canRetry} discardAction={discardDraft.bind(null, id)} />
+            </div>
+          </>
+        ) : (
+          <Link href="/" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+            Back to my store
+          </Link>
         )}
-        <Link
-          href={payment.created_by === userId ? "/scan" : "/"}
-          className={buttonVariants({ variant: "secondary", size: "lg" })}
-        >
-          {payment.created_by === userId ? "Scan again" : "Back to my store"}
-        </Link>
       </Screen>
     );
   }
@@ -104,10 +98,14 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
       )}
       <div className="grid gap-1.5">
         {status === "saved" ? (
-          <ResultHeading>Receipt saved</ResultHeading>
+          <>
+            <ResultHeading>Receipt saved</ResultHeading>
+            {payment.typed_by_hand && <p className="text-xs text-muted-foreground">Typed by hand</p>}
+          </>
         ) : status === "duplicate" ? (
           <>
             <ResultHeading problem>Already used</ResultHeading>
+            {payment.typed_by_hand && <p className="text-xs text-muted-foreground">Typed by hand</p>}
             <p className="text-muted-foreground">
               A receipt with this reference number was saved before, so this one is not counted. Ask the customer for the new
               payment before handing over the items.

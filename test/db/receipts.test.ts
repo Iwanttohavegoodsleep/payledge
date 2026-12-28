@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { before, test } from "node:test";
 import { createGeminiStandIn, type ReceiptModelCaller } from "@/lib/gemini-stand-in";
-import { photoLink, photoPath, saveReceipt } from "@/lib/receipts";
+import { photoLink, photoPath, retryReceipt, saveReceipt } from "@/lib/receipts";
 import { admin, makePerson, makeStore, makeTwoStores, visitor } from "./helpers/stores";
 
 type Store = Awaited<ReturnType<typeof makeStore>>;
@@ -301,4 +301,64 @@ test("app code can't write payments either, not even with the secret key", async
   assert.equal((await admin.from("payments").update({ status: "removed" }).eq("id", id)).error?.code, DENIED);
   assert.equal((await admin.from("payments").insert({ id: randomUUID(), store_id: a.id, created_by: a.cashier.id })).error?.code, DENIED);
   assert.equal((await admin.from("payments").delete().eq("id", id)).error?.code, DENIED);
+});
+
+test("retrying a failed draft reads the stored photo, clears ai_problem, and counts toward the daily limit", async () => {
+  const store = await makeStore();
+  const { id } = await send(store, store.cashier, { standIn: "timeout", timeoutMs: 30 });
+  assert.equal((await rowOf(id)).ai_problem, "timeout");
+  assert.equal((await readsOf(store.id)).ai_reads, 1);
+
+  const failedAgain = await retryReceipt(admin, { paymentId: id, userId: store.cashier.id }, { standIn: "bad_json" });
+  assert.deepEqual(failedAgain, { reading: null, problem: "bad_json" });
+  assert.equal((await rowOf(id)).ai_problem, "bad_json");
+  assert.equal((await readsOf(store.id)).ai_reads, 2);
+
+  const succeeded = await retryReceipt(admin, { paymentId: id, userId: store.cashier.id }, { standIn: "good" });
+  assert.equal(succeeded?.problem, null);
+  assert.equal(succeeded?.reading?.amount_centavos, 48000);
+  const row = await rowOf(id);
+  assert.equal(row.ai_problem, null);
+  assert.equal(row.ai_model, "gemini-stand-in:good");
+  assert.equal((await readsOf(store.id)).ai_reads, 3);
+});
+
+test("retrying respects the 200/day limit, non-drafts, and ownership", async () => {
+  const store = await makeStore();
+  const { id } = await send(store, store.cashier, { standIn: "bad_json" });
+  const { ai_day } = await readsOf(store.id);
+  await setReads(store.id, ai_day!, 200);
+
+  const { seen, caller } = spy();
+  const limited = await retryReceipt(admin, { paymentId: id, userId: store.cashier.id }, { caller });
+  assert.deepEqual(limited, { reading: null, problem: "daily_limit" });
+  assert.equal(seen.length, 0);
+  assert.equal((await rowOf(id)).ai_problem, "daily_limit");
+
+  // Nobody else can retry this draft.
+  for (const person of [store.owner, b.cashier, await makePerson()]) {
+    assert.equal(await retryReceipt(admin, { paymentId: id, userId: person.id }, { caller }), null);
+  }
+  assert.equal(seen.length, 0);
+
+  // Direct RPC calls to server-only retry/problem functions are refused.
+  for (const client of [store.cashier.client, store.owner.client, visitor()]) {
+    assert.equal(
+      (await client.rpc("retry_receipt", { payment_id: id, member_id: store.cashier.id })).error?.code,
+      DENIED,
+    );
+    assert.equal(
+      (await client.rpc("record_extraction_problem", { payment_id: id, problem: "timeout" })).error?.code,
+      DENIED,
+    );
+  }
+
+  // Discarded drafts cannot be retried.
+  await setReads(store.id, ai_day!, 10);
+  assert.equal((await store.cashier.client.rpc("discard_draft", { payment_id: id })).data, "removed");
+  assert.deepEqual(
+    await retryReceipt(admin, { paymentId: id, userId: store.cashier.id }, { caller }),
+    { reading: null, problem: "not_a_draft" },
+  );
+  assert.equal((await readsOf(store.id)).ai_reads, 10);
 });
