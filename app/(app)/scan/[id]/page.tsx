@@ -1,11 +1,13 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { z } from "zod";
-import { confirmPayment, discardDraft } from "@/app/(app)/scan/actions";
+import { confirmPayment, discardDraft, removePayment, setArrived } from "@/app/(app)/scan/actions";
 import { CheckForm } from "@/components/check-form";
 import { DraftActions } from "@/components/draft-actions";
+import { OwnerReceiptActions } from "@/components/owner-receipt-actions";
 import { ReceiptPaper } from "@/components/receipt-paper";
 import { ResultHeading } from "@/components/result-heading";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,7 +16,8 @@ import { requireMember } from "@/lib/auth/member";
 import { needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
-import { limitReached, readingMessage, typedByHand } from "@/lib/reading";
+import { limitReached, readingMessage } from "@/lib/reading";
+import { formatDateTimeInZone, receiptLabels } from "@/lib/receipt-summary";
 import { photoLink } from "@/lib/receipts";
 import { createClient } from "@/lib/supabase/server";
 import { when } from "@/lib/when";
@@ -33,7 +36,14 @@ async function readPayment(id: string) {
     const found = await supabase.from("payments").select("id").eq("id", data.duplicate_of).maybeSingle();
     first = !!found.data;
   }
-  return { ...data, first, photo: data.image_path && (await photoLink(supabase, data.image_path)) };
+  // A cashier can only read their own name, and only their own payments.
+  const creator = await supabase.from("store_members").select("display_name").eq("user_id", data.created_by).maybeSingle();
+  return {
+    ...data,
+    first,
+    creatorName: creator.data?.display_name,
+    photo: data.image_path && (await photoLink(supabase, data.image_path)),
+  };
 }
 
 /** When and by whom the receipt was used first, such as "at 2:14 PM by Ana". */
@@ -54,7 +64,7 @@ async function whyNotRead(problem: unknown, store: { id: string; timezone: strin
 }
 
 async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
-  const { userId, store } = await requireMember();
+  const { userId, role, store } = await requireMember();
   const payment = await readPayment((await params).id);
   const { id, status, provider, amount_centavos: amount, reference_number: reference } = payment;
 
@@ -102,6 +112,9 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
   const paper = provider && amount && reference && (
     <ReceiptPaper paidWith={paidWith(provider, payment.provider_name)} amount={toPesos(amount)} reference={reference} />
   );
+  const labels = receiptLabels(payment);
+  const capturedLabel = formatDateTimeInZone(payment.captured_at, store.timezone);
+  const owns = status === "saved" && role === "owner";
   return (
     <Screen photo={payment.photo} photoLast>
       {paper && (
@@ -117,12 +130,42 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
       <div className="grid gap-1.5">
         {status === "saved" ? (
           <>
-            <ResultHeading>Receipt saved</ResultHeading>
-            {typedByHand(reading) && <p className="text-muted-foreground">Typed by hand</p>}
+            {/* The keys make the heading take the focus again when the receipt is removed. */}
+            <ResultHeading key="saved">Receipt saved</ResultHeading>
+            <p className="text-xs text-muted-foreground tabular-nums wrap-anywhere">
+              Scanned {payment.creatorName && `by ${payment.creatorName}, `}{capturedLabel}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">
+              {payment.arrived_at && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs text-success">
+                  <Check aria-hidden className="size-3.5" />
+                  Arrived
+                </span>
+              )}
+              {labels.edited && (
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">Edited</span>
+              )}
+              {labels.typedByHand && (
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">Typed by hand</span>
+              )}
+            </div>
           </>
         ) : status === "duplicate" ? (
           <>
             <ResultHeading problem>Already used</ResultHeading>
+            <p className="text-xs text-muted-foreground tabular-nums wrap-anywhere">
+              Scanned {payment.creatorName && `by ${payment.creatorName}, `}{capturedLabel}
+            </p>
+            {(labels.edited || labels.typedByHand) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {labels.edited && (
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">Edited</span>
+                )}
+                {labels.typedByHand && (
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">Typed by hand</span>
+                )}
+              </div>
+            )}
             <p className="text-muted-foreground wrap-anywhere">
               {used ? `Already saved ${used}` : "A receipt with this reference number was saved before"}, so this one is not
               counted. Ask the customer for the new payment before handing over the items.
@@ -134,11 +177,23 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
             )}
           </>
         ) : (
-          <ResultHeading>This receipt was removed</ResultHeading>
+          <>
+            <ResultHeading key="removed">This receipt was removed</ResultHeading>
+            <p className="text-muted-foreground">
+              It is not in the total, and its reference number can be used again.
+            </p>
+          </>
         )}
       </div>
+      {owns && (
+        <OwnerReceiptActions
+          arrived={Boolean(payment.arrived_at)}
+          setArrived={setArrived.bind(null, id)}
+          remove={removePayment.bind(null, id)}
+        />
+      )}
       <div className="grid gap-2">
-        <Link href="/scan" className={buttonVariants({ size: "lg" })}>
+        <Link href="/scan" className={buttonVariants({ size: "lg", variant: owns ? "secondary" : "default" })}>
           Scan another
         </Link>
         <Link href="/" className={buttonVariants({ variant: "secondary", size: "lg" })}>

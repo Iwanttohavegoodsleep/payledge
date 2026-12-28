@@ -9,6 +9,7 @@ One short file per feature, so that anyone can find it in the app and check it. 
 - [staff.md](staff.md): an owner invites a cashier, who joins on their own phone
 - [scan.md](scan.md): take or choose a photo of a receipt, check what the AI read, and save it
 - [duplicates.md](duplicates.md): the warning when a receipt was already used
+- [receipts.md](receipts.md): the day's list and total, search, and ticking or removing a receipt
 
 ## How to write one
 
