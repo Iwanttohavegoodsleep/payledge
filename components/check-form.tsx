@@ -4,11 +4,16 @@ import { ChevronDown } from "lucide-react";
 import { startTransition, useActionState, useId, useLayoutEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { needsName, providers, type CheckState } from "@/lib/check";
+import { needsName, providers, sameUse, type CheckState } from "@/lib/check";
 import { toCentavos, toPesos } from "@/lib/money";
 
 type Values = { amount: string; reference: string; provider: string; name: string };
-type Props = { action: (state: CheckState, form: FormData) => Promise<CheckState>; start: Values };
+type Props = {
+  action: (state: CheckState, form: FormData) => Promise<CheckState>;
+  start: Values;
+  /** When and by whom the receipt that the AI read was saved before, such as "at 2:14 PM by Ana". */
+  used?: string;
+};
 
 /** What the AI read, to compare with the photo and fix. Starts again when the page is left, because staff share phones. */
 export function CheckForm(props: Props) {
@@ -17,7 +22,7 @@ export function CheckForm(props: Props) {
   return <Form key={visit} {...props} />;
 }
 
-function Form({ action, start }: Props) {
+function Form({ action, start, used }: Props) {
   const [values, setValues] = useState(start);
   const [state, submit, pending] = useActionState(async (previous: CheckState, form: FormData): Promise<CheckState> => {
     try {
@@ -42,7 +47,7 @@ function Form({ action, start }: Props) {
     id: `${id}-${name}`,
     name,
     value: values[name],
-    onChange: ({ target }: { target: { value: string } }) => 
+    onChange: ({ target }: { target: { value: string } }) =>
       setValues((now) => ({
         ...now,
         // The name of one bank or app says nothing about another.
@@ -55,6 +60,16 @@ function Form({ action, start }: Props) {
 
   return (
     <form onSubmit={send} noValidate className="grid gap-4">
+      {/* Goes away when the person fixes a digit that the AI misread. Saving checks the new number. */}
+      {used && sameUse(start, values) && (
+        <div role="status" className="grid gap-1.5">
+          <p className="font-medium text-destructive wrap-anywhere">Already saved {used}</p>
+          <p className="text-muted-foreground">
+            Ask the customer for the new payment before handing over the items. If the reference number below is not the one in
+            the photo, fix it.
+          </p>
+        </div>
+      )}
       <div className="grid gap-1.5">
         {label("amount", "Amount in pesos")}
         <Input {...field("amount")} inputMode="decimal" autoComplete="off" required className="tabular-nums" />

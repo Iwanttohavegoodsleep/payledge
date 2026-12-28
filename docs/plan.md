@@ -158,7 +158,7 @@ create policy read_payments on payments for select to authenticated using (
 
 A cashier can call Supabase directly from the browser, so status changes go only through database functions that check the caller. Each sets an empty `search_path`, and execute rights are removed from everyone else:
 
-- Signed-in users: `create_store`, `am_i_turned_off`, `list_cashiers` (owners only), `confirm_payment`, `discard_draft`, `set_arrived`, `remove_payment`
+- Signed-in users: `create_store`, `am_i_turned_off`, `list_cashiers` (owners only), `first_use`, `confirm_payment`, `discard_draft`, `set_arrived`, `remove_payment`
 - Server only (secret key): `start_receipt`, `save_extraction`. A cashier can't forge an AI reading. The secret key can read `payments` but not write to it, so app code can't skip the functions.
 - `inviteCashier` also uses the secret key, because creating a login needs it. It checks first that the caller is an active owner, and takes the store from the owner's own row.
 
@@ -173,6 +173,8 @@ lock the row; did the caller make it?
   the unique index refuses, because this
   store + provider has the reference saved --> duplicate, link to the first one
 ```
+
+`first_use` gives the time and the name of the first entry, so the check screen can warn before anything is saved. The time is when its photo was taken.
 
 Known limit: two different banks, or two "other" wallets, that show the same reference count as a duplicate. The app name isn't part of the check, because the AI may write one bank's name in two ways, and a reused receipt would then pass.
 

@@ -10,11 +10,12 @@ import { ResultHeading } from "@/components/result-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { ZoomPhoto } from "@/components/zoom-photo";
 import { requireMember } from "@/lib/auth/member";
-import { needsName, paidWith } from "@/lib/check";
+import { needsName, paidWith, type Provider } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
 import { photoLink } from "@/lib/receipts";
 import { createClient } from "@/lib/supabase/server";
+import { when } from "@/lib/when";
 
 export const metadata: Metadata = { title: "Check a receipt | Payledge" };
 
@@ -33,8 +34,18 @@ async function readPayment(id: string) {
   return { ...data, first, photo: data.image_path && (await photoLink(supabase, data.image_path)) };
 }
 
+/** When and by whom this reference was saved first, such as "at 2:14 PM by Ana". */
+async function readFirstUse(provider: Provider, reference: string, timezone: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .rpc("first_use", { used_provider: provider, used_reference: reference })
+    .maybeSingle();
+  if (error) throw new Error(`Could not look for the first use: ${error.code}`);
+  return data ? `${when(new Date(data.used_at), timezone)} by ${data.used_by}` : undefined;
+}
+
 async function Receipt({ params }: { params: Promise<{ id: string }> }) {
-  const { userId } = await requireMember();
+  const { userId, store } = await requireMember();
   const payment = await readPayment((await params).id);
   const { id, status, provider, amount_centavos: amount, reference_number: reference } = payment;
 
@@ -44,11 +55,16 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
     const name = (reading?.provider && needsName(reading.provider) && reading.provider_name) || "";
     const complete =
       reading?.amount_centavos && reading.reference_number && reading.provider && (name || !needsName(reading.provider));
+    const mine = payment.created_by === userId;
+    const used =
+      mine && reading?.provider && reading.reference_number
+        ? await readFirstUse(reading.provider, reading.reference_number, store.timezone)
+        : undefined;
     return (
       <Screen photo={payment.photo}>
         <div className="grid gap-1.5">
           <h1 className="text-lg font-medium tracking-tight">
-            {payment.created_by !== userId
+            {!mine
               ? "Not checked yet"
               : complete
                 ? "Same as the photo?"
@@ -57,7 +73,7 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
                   : "Type what the photo shows"}
           </h1>
           <p className="text-muted-foreground">
-            {payment.created_by !== userId
+            {!mine
               ? "The person who took this photo still has to check and save it."
               : complete
                 ? "Compare each value with the photo, and fix what is wrong."
@@ -66,7 +82,7 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
                   : "We couldn't read all of it. Fill in what is missing, or scan the receipt again."}
           </p>
         </div>
-        {payment.created_by === userId && (
+        {mine && (
           <CheckForm
             action={confirmPayment.bind(null, id)}
             start={{
@@ -75,18 +91,21 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
               provider: reading?.provider ?? "",
               name,
             }}
+            used={used}
           />
         )}
         <Link
-          href={payment.created_by === userId ? "/scan" : "/"}
+          href={mine ? "/scan" : "/"}
           className={buttonVariants({ variant: "secondary", size: "lg" })}
         >
-          {payment.created_by === userId ? "Scan again" : "Back to my store"}
+          {mine ? "Scan again" : "Back to my store"}
         </Link>
       </Screen>
     );
   }
 
+  const used =
+    status === "duplicate" && provider && reference ? await readFirstUse(provider, reference, store.timezone) : undefined;
   const paper = provider && amount && reference && (
     <ReceiptPaper paidWith={paidWith(provider, payment.provider_name)} amount={toPesos(amount)} reference={reference} />
   );
@@ -108,9 +127,9 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
         ) : status === "duplicate" ? (
           <>
             <ResultHeading problem>Already used</ResultHeading>
-            <p className="text-muted-foreground">
-              A receipt with this reference number was saved before, so this one is not counted. Ask the customer for the new
-              payment before handing over the items.
+            <p className="text-muted-foreground wrap-anywhere">
+              {used ? `Already saved ${used}` : "A receipt with this reference number was saved before"}, so this one is not
+              counted. Ask the customer for the new payment before handing over the items.
             </p>
             {payment.first && (
               <Link href={`/scan/${payment.duplicate_of}`} className="flex min-h-11 items-center justify-self-start underline underline-offset-4">

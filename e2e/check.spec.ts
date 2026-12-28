@@ -56,16 +56,38 @@ test("the same receipt again is already used, and leads to the first one", async
   await expect(heading(page, "Receipt saved")).toBeVisible();
   const first = page.url();
 
+  // The warning is there before anything is saved.
   await scan(page);
+  const warning = page.getByText(/^Already saved at \d+:\d\d [AP]M by Ana$/);
+  await expect(warning).toBeInViewport();
+  // It goes away while the number is another one.
+  await field(page, "Reference number").fill("9018-44210094");
+  await expect(warning).toHaveCount(0);
   await field(page, "Reference number").fill("9018-44210093");
+  await expect(warning).toBeVisible();
   await page.getByRole("button", { name: "Save ₱480.00" }).click();
   await expect(heading(page, "Already used")).toBeFocused();
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(heading(page, "Already used")).toBeInViewport();
+  await expect(page.getByText(/^Already saved at \d+:\d\d [AP]M by Ana, so this one is not counted\./)).toBeVisible();
   await noSidewaysScroll(page);
   await page.getByRole("link", { name: "See the first one" }).click();
   await expect(page).toHaveURL(first);
   await expect(heading(page, "Receipt saved")).toBeVisible();
+});
+
+test("the same receipt in another store gives no warning, and is saved", async ({ page, browser }) => {
+  await asCashier(page);
+  await scan(page);
+  await page.getByRole("button", { name: "Save ₱480.00" }).click();
+  await expect(heading(page, "Receipt saved")).toBeVisible();
+
+  const other = await (await browser.newContext()).newPage();
+  await asCashier(other);
+  await scan(other);
+  await expect(other.getByText(/already/i)).toHaveCount(0);
+  await other.getByRole("button", { name: "Save ₱480.00" }).click();
+  await expect(heading(other, "Receipt saved")).toBeVisible();
 });
 
 test("a wrong value is marked, and what was typed stays", async ({ page }) => {
@@ -163,6 +185,7 @@ test("a cashier can't open the first receipt when it is a colleague's", async ({
     expect((await admin().from("store_members").insert(row)).error).toBeNull();
   });
   await scan(colleague);
+  await expect(colleague.getByText(/^Already saved at .* by Ana$/)).toBeVisible();
   await colleague.getByRole("button", { name: "Save ₱480.00" }).click();
   await expect(heading(colleague, "Already used")).toBeVisible();
   await expect(colleague.getByRole("link", { name: "See the first one" })).toHaveCount(0);

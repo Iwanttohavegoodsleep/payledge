@@ -9,6 +9,12 @@ export const needsName = (provider: string) => provider === "bank" || provider =
 /** What the receipt was paid with, such as "GCash" or "BPI". */
 export const paidWith = (provider: Provider, name: string | null) => name ?? providers[provider];
 
+/** Whether two receipts count as one, by the same rule as the database: letters and numbers only, and the same provider. */
+export function sameUse(a: { provider: string; reference: string }, b: typeof a) {
+  const key = (text: string) => text.replace(/[^a-z0-9]/gi, "").toUpperCase();
+  return a.provider === b.provider && key(a.reference) === key(b.reference);
+}
+
 export type CheckState = { error?: string; field?: "amount" | "reference" | "provider" | "name" };
 
 type Checked = { amount: number; reference: string; provider: Provider; name: string | null };

@@ -92,6 +92,11 @@ isOneToOne: false
 "create_store":
 { Args: { "owner_name": string,"store_name": string }; Returns: string
                            },
+"first_use":
+{ Args: { "used_provider": Database["public"]['Enums']["provider"],"used_reference": string }; Returns: {
+              "used_at": string,"used_by": string
+            }[]
+                           },
 "list_cashiers":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"email": string,"joined": boolean,"user_id": string

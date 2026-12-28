@@ -69,13 +69,13 @@ test("the same reference becomes a duplicate of the first, also with other space
   assert.equal((await confirm(b.cashier, await draft(b, b.cashier), { new_reference: "AB12345678" })).data, "saved");
 });
 
-test("ten people saving the same reference at once give one saved entry and nine duplicates", async () => {
+test("50 saves of the same reference at once give one saved entry, 49 duplicates and no failed request", async () => {
   const new_reference = newReference();
-  const ids = await Promise.all(Array.from({ length: 10 }, (_, i) => draft(a, i % 2 ? a.cashier : a.owner)));
+  const ids = await Promise.all(Array.from({ length: 50 }, (_, i) => draft(a, i % 2 ? a.cashier : a.owner)));
   const results = await Promise.all(ids.map((id, i) => confirm(i % 2 ? a.cashier : a.owner, id, { new_reference })));
   assert.deepEqual(results.map(({ error }) => error).filter(Boolean), []);
   const first = ids[results.findIndex(({ data }) => data === "saved")];
-  assert.equal(results.filter(({ data }) => data === "duplicate").length, 9);
+  assert.equal(results.filter(({ data }) => data === "duplicate").length, 49);
   for (const id of ids) if (id !== first) assert.equal((await rowOf(id)).duplicate_of, first);
 });
 
@@ -99,6 +99,7 @@ test("nobody can save the draft of someone else", async () => {
     [a.owner, id], [b.owner, id], [b.cashier, id], [await makePerson(), id], [{ client: visitor() }, id],
     [removed.cashier, own], [a.cashier, randomUUID()],
   ] as const) assert.equal((await confirm(person, payment)).error?.code, "42501");
+  assert.equal((await confirm(a.cashier, await draft(a, a.owner))).error?.code, "42501");
   assert.deepEqual(await rowOf(id), before);
   assert.equal((await rowOf(own)).status, "draft");
   // Not even the server can save for someone.
@@ -142,4 +143,40 @@ test("a strange receipt time is left out, and does not stop the saving", async (
     assert.equal((await confirm(a.cashier, id)).data, "saved", JSON.stringify(paid_at));
     assert.equal((await rowOf(id)).paid_at, null);
   }
+});
+
+test("the first use shows its time and name in its own store, and nothing in another", async () => {
+  const reference = newReference();
+  const first_use = async ({ client }: Pick<Person, "client">, used_reference = reference, used_provider: Args["new_provider"] = "gcash") => {
+    const { data, error } = await client.rpc("first_use", { used_provider, used_reference });
+    assert.equal(error, null);
+    return data;
+  };
+  const id = await draft(a, a.owner);
+  assert.deepEqual(await first_use(a.cashier), []);
+  await confirm(a.owner, id, { new_reference: reference });
+  const found = [{ used_at: (await rowOf(id)).captured_at, used_by: "Owner" }];
+  // The cashier can't read this payment of the owner.
+  assert.deepEqual((await a.cashier.client.from("payments").select("id").eq("id", id)).data, []);
+  for (const written of [reference, reference.toLowerCase(), ` ${reference.replaceAll("-", " ")} `]) {
+    assert.deepEqual(await first_use(a.cashier, written), found);
+  }
+  assert.deepEqual(await first_use(a.owner), found);
+
+  // A duplicate changes nothing about which one was first.
+  await confirm(a.cashier, await draft(a, a.cashier), { new_reference: reference });
+  assert.deepEqual(await first_use(a.cashier), found);
+  assert.deepEqual(await first_use(a.cashier, reference, "maya"), []);
+  for (const nothing of ["", " - ", newReference()]) assert.deepEqual(await first_use(a.cashier, nothing), []);
+
+  for (const person of [b.owner, b.cashier, await makePerson()]) assert.deepEqual(await first_use(person), []);
+  assert.equal((await confirm(b.cashier, await draft(b, b.cashier), { new_reference: reference })).data, "saved");
+  assert.equal((await first_use(b.owner))?.[0].used_by, "Cashier");
+  for (const client of [visitor(), admin]) {
+    assert.equal((await client.rpc("first_use", { used_provider: "gcash", used_reference: reference })).error?.code, "42501");
+  }
+  const gone = await makeStore();
+  await confirm(gone.owner, await draft(gone, gone.owner), { new_reference: reference });
+  assert.equal((await admin.from("store_members").update({ active: false }).eq("user_id", gone.cashier.id)).error, null);
+  assert.deepEqual(await first_use(gone.cashier), []);
 });
