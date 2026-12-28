@@ -60,7 +60,7 @@ Saved / Already used  <-------------------------------------
 | Entry point | Who | Does |
 | --- | --- | --- |
 | `POST /api/receipts` | any active member | upload and extract |
-| `POST /api/receipts/[id]/extract` | who made the draft | retry the AI |
+| `POST /api/receipts/[id]/extract` | who made the draft | retry the AI on the saved photo |
 | `confirmPayment`, `discardDraft` | who made the draft | server actions that call database functions |
 | `setArrived`, `removePayment` | owner | tick a payment as arrived, remove a wrong entry |
 | `createStore` | someone without a store | make a store |
@@ -176,6 +176,8 @@ lock the row; did the caller make it?
 
 `first_use` takes a payment the caller may read, and gives the time and the name of the first entry, so the check screen can warn before anything is saved. The time is when its photo was taken.
 
+`discard_draft` puts away a draft of the caller: it becomes `removed`. Any other payment keeps its status.
+
 Known limit: two different banks, or two "other" wallets, that show the same reference count as a duplicate. The app name isn't part of the check, because the AI may write one bank's name in two ways, and a reused receipt would then pass.
 
 ## Edge cases
@@ -184,13 +186,14 @@ Known limit: two different banks, or two "other" wallets, that show the same ref
 | --- | --- |
 | Blurry, glare | AI returns `null` for what it can't read and a reason. The screen asks for a retake; typing by hand is allowed and marked. |
 | Not a receipt | `is_receipt: false`, so nothing is prefilled |
-| Bad AI JSON, timeout, limit reached | One automatic retry for bad JSON, 20 s timeout, then manual entry. Clear message each time. |
+| Bad AI JSON, timeout, limit reached | One automatic retry for bad JSON, 20 s timeout, then "Read it again" or manual entry. Clear message each time. |
 | Store reaches 200 AI readings in a day | The photo and draft are still saved, and the cashier types the values. Every try counts. |
 | Text in the photo that instructs the AI | Output is only typed fields, and a person confirms them |
 | Two phones, same receipt, same second | The unique index lets one through; the other becomes `duplicate` |
 | Double tap, bad connection | Same payment id, so one row |
 | First entry was wrong | The owner removes it, which frees the reference. Then the right receipt is scanned again. |
 | Same reference read under the wrong provider | Not caught. The cashier checks the provider on the screen. |
+| Photo left without saving | It stays under "Not saved yet" on the home page of who took it, until they save or discard it. "Take it again" discards it too. |
 | Discarded draft, removed entry | Becomes `removed`, and keeps its photo and who did it |
 | Receipt time has no time zone | Read as the store's time zone |
 | Cashier's session expired | Sign in again; saved drafts are still there |

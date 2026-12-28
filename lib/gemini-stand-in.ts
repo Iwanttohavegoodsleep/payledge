@@ -2,6 +2,7 @@ export type StandInScenario =
   | "good"
   | "duplicate"
   | "blurry"
+  | "not_a_receipt"
   | "bad_json"
   | "timeout"
   | "limit_reached";
@@ -22,6 +23,7 @@ const SCENARIOS = new Set<StandInScenario>([
   "good",
   "duplicate",
   "blurry",
+  "not_a_receipt",
   "bad_json",
   "timeout",
   "limit_reached",
@@ -63,6 +65,16 @@ const BLURRY_RESPONSE = JSON.stringify({
   unreadable_reasons: ["Photo is blurry", "Amount and reference number could not be read"],
 });
 
+const NOT_A_RECEIPT_RESPONSE = JSON.stringify({
+  is_receipt: false,
+  amount_centavos: null,
+  reference_number: null,
+  provider: null,
+  provider_name: null,
+  paid_at: null,
+  unreadable_reasons: ["No payment in the photo"],
+});
+
 class StandInRateLimitError extends Error {
   status = 429;
   constructor() {
@@ -73,20 +85,24 @@ class StandInRateLimitError extends Error {
 
 /**
  * Stand-in for Gemini used in tests and local work without an API key.
+ * A photo file with the text `stand-in:blurry`, or another scenario, gets that answer instead.
  */
 export function createGeminiStandIn(scenario: StandInScenario): ReceiptModelCaller {
-  return async ({ signal }) => {
+  return async ({ signal, imageBase64 }) => {
     if (signal.aborted) {
       throw new DOMException("The operation was aborted.", "AbortError");
     }
 
-    switch (scenario) {
+    const asked = /stand-in:([a-z_]+)/.exec(Buffer.from(imageBase64, "base64").toString("latin1"))?.[1];
+    switch (asked && isStandInScenario(asked) ? asked : scenario) {
       case "good":
         return GOOD_RESPONSE;
       case "duplicate":
         return DUPLICATE_RESPONSE;
       case "blurry":
         return BLURRY_RESPONSE;
+      case "not_a_receipt":
+        return NOT_A_RECEIPT_RESPONSE;
       case "bad_json":
         return "{not valid json";
       case "limit_reached":

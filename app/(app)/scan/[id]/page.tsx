@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { z } from "zod";
-import { confirmPayment } from "@/app/(app)/scan/actions";
+import { confirmPayment, discardDraft } from "@/app/(app)/scan/actions";
 import { CheckForm } from "@/components/check-form";
+import { DraftActions } from "@/components/draft-actions";
 import { ReceiptPaper } from "@/components/receipt-paper";
 import { ResultHeading } from "@/components/result-heading";
 import { buttonVariants } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import { requireMember } from "@/lib/auth/member";
 import { needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
+import { readingMessage, typedByHand } from "@/lib/reading";
 import { photoLink } from "@/lib/receipts";
 import { createClient } from "@/lib/supabase/server";
 import { when } from "@/lib/when";
@@ -43,59 +45,49 @@ async function readFirstUse(id: string, timezone: string) {
   return data ? `${when(new Date(data.used_at), timezone)} by ${data.used_by}` : undefined;
 }
 
-async function Receipt({ params }: { params: Promise<{ id: string }> }) {
+async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
   const { userId, store } = await requireMember();
   const payment = await readPayment((await params).id);
   const { id, status, provider, amount_centavos: amount, reference_number: reference } = payment;
 
+  const reading = receiptExtractionSchema.safeParse(payment.ai_result).data;
   if (status === "draft") {
-    const reading = receiptExtractionSchema.safeParse(payment.ai_result).data;
     // The AI also gives a name for GCash and Maya. Only a bank or another app needs one.
     const name = (reading?.provider && needsName(reading.provider) && reading.provider_name) || "";
-    const complete =
-      reading?.amount_centavos && reading.reference_number && reading.provider && (name || !needsName(reading.provider));
     const mine = payment.created_by === userId;
+    const { heading, text, again, ready } = mine
+      ? readingMessage(reading, (await searchParams).problem)
+      : { heading: "Not checked yet", text: "The person who took this photo still has to check and save it." };
+    const actions = <DraftActions id={id} again={again} discard={discardDraft.bind(null, id)} />;
     const used = mine ? await readFirstUse(id, store.timezone) : undefined;
     return (
       <Screen photo={payment.photo}>
         <div className="grid gap-1.5">
-          <h1 className="text-lg font-medium tracking-tight">
-            {!mine
-              ? "Not checked yet"
-              : complete
-                ? "Same as the photo?"
-                : reading && !reading.is_receipt
-                  ? "Is this a receipt?"
-                  : "Type what the photo shows"}
-          </h1>
-          <p className="text-muted-foreground">
-            {!mine
-              ? "The person who took this photo still has to check and save it."
-              : complete
-                ? "Compare each value with the photo, and fix what is wrong."
-                : reading && !reading.is_receipt
-                  ? "We couldn't find a payment in this photo. If there is one, type what it shows."
-                  : "We couldn't read all of it. Fill in what is missing, or scan the receipt again."}
-          </p>
+          <h1 className="text-lg font-medium tracking-tight">{heading}</h1>
+          <p className="text-muted-foreground">{text}</p>
         </div>
-        {mine && (
-          <CheckForm
-            action={confirmPayment.bind(null, id)}
-            start={{
-              amount: reading?.amount_centavos ? (reading.amount_centavos / 100).toFixed(2) : "",
-              reference: reading?.reference_number ?? "",
-              provider: reading?.provider ?? "",
-              name,
-            }}
-            used={used}
-          />
+        {mine ? (
+          <>
+            {!ready && actions}
+            <CheckForm
+              // Starts again with the values when the photo is read later.
+              key={String(!!reading)}
+              action={confirmPayment.bind(null, id)}
+              start={{
+                amount: reading?.amount_centavos ? (reading.amount_centavos / 100).toFixed(2) : "",
+                reference: reading?.reference_number ?? "",
+                provider: reading?.provider ?? "",
+                name,
+              }}
+              used={used}
+            />
+            {ready && actions}
+          </>
+        ) : (
+          <Link href="/" className={buttonVariants({ variant: "secondary", size: "lg" })}>
+            Back to my store
+          </Link>
         )}
-        <Link
-          href={mine ? "/scan" : "/"}
-          className={buttonVariants({ variant: "secondary", size: "lg" })}
-        >
-          {mine ? "Scan again" : "Back to my store"}
-        </Link>
       </Screen>
     );
   }
@@ -118,7 +110,10 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
       )}
       <div className="grid gap-1.5">
         {status === "saved" ? (
-          <ResultHeading>Receipt saved</ResultHeading>
+          <>
+            <ResultHeading>Receipt saved</ResultHeading>
+            {typedByHand(reading) && <p className="text-muted-foreground">Typed by hand</p>}
+          </>
         ) : status === "duplicate" ? (
           <>
             <ResultHeading problem>Already used</ResultHeading>
@@ -162,10 +157,10 @@ function Screen({ photo, photoLast, children }: { photo: string | null; photoLas
   );
 }
 
-export default function ReceiptPage({ params }: PageProps<"/scan/[id]">) {
+export default function ReceiptPage(props: PageProps<"/scan/[id]">) {
   return (
     <Suspense fallback={<p className="text-muted-foreground">Loading</p>}>
-      <Receipt params={params} />
+      <Receipt {...props} />
     </Suspense>
   );
 }

@@ -213,3 +213,43 @@ test("a duplicate keeps the time and name of the one it repeats, also when that 
   assert.equal((await confirm(owner, next, { new_reference })).data, "saved");
   assert.deepEqual(await firstUse(owner, again), found);
 });
+
+test("only the person who made a draft can discard it, and the row stays", async () => {
+  const discard = ({ client }: Pick<Person, "client">, payment_id: string) => client.rpc("discard_draft", { payment_id });
+  const id = await draft(a, a.cashier, { amount_centavos: 48000 });
+  const before = await rowOf(id);
+  for (const person of [a.owner, b.owner, b.cashier, await makePerson(), { client: visitor() }, { client: admin }]) {
+    assert.equal((await discard(person, id)).error?.code, "42501");
+  }
+  assert.equal((await discard(a.cashier, randomUUID())).error?.code, "42501");
+  assert.deepEqual(await rowOf(id), before);
+
+  assert.equal((await discard(a.cashier, id)).data, "removed");
+  const after = await rowOf(id);
+  assert.deepEqual(after, { ...before, status: "removed", removed_by: a.cashier.id, removed_at: after.removed_at });
+  assert.ok(after.removed_at);
+  // Neither a second try nor saving changes it.
+  assert.equal((await discard(a.cashier, id)).data, "removed");
+  assert.equal((await confirm(a.cashier, id)).data, "removed");
+  assert.deepEqual(await rowOf(id), after);
+
+  // What was saved can't be discarded.
+  const saved = await draft(a, a.cashier);
+  await confirm(a.cashier, saved);
+  assert.equal((await discard(a.cashier, saved)).data, "saved");
+  assert.equal((await rowOf(saved)).status, "saved");
+
+  const gone = await makeStore();
+  const left = await draft(gone, gone.cashier);
+  assert.equal((await admin.from("store_members").update({ active: false }).eq("user_id", gone.cashier.id)).error, null);
+  assert.equal((await discard(gone.cashier, left)).error?.code, "42501");
+});
+
+test("saving and discarding at the same moment give one result", async () => {
+  for (let i = 0; i < 10; i++) {
+    const id = await draft(a, a.cashier);
+    const [saved, discarded] = await Promise.all([confirm(a.cashier, id), a.cashier.client.rpc("discard_draft", { payment_id: id })]);
+    const { status } = await rowOf(id);
+    assert.deepEqual([saved.data, discarded.data], [status, status]);
+  }
+});

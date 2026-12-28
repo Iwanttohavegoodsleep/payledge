@@ -2,10 +2,11 @@ import { Camera } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { OwnerNav } from "@/components/owner-nav";
+import { Unfinished } from "@/components/unfinished";
 import { requireMember } from "@/lib/auth/member";
 
 async function Home() {
-  const { name, role, store } = await requireMember();
+  const { userId, name, role, store } = await requireMember();
   const owner = role === "owner";
   return (
     <>
@@ -15,6 +16,7 @@ async function Home() {
         <h1 className="text-lg font-medium tracking-tight wrap-anywhere">{store.name}</h1>
         <p className="text-muted-foreground">Scan a receipt to read and save it.</p>
       </div>
+      <Unfinished userId={userId} timezone={store.timezone} />
       <Link
         href="/scan"
         aria-label="Scan a receipt"
