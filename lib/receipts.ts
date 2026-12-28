@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+import { demoPictureUrl } from "@/lib/demo";
 import { ExtractError, extractReceipt, type ExtractErrorCode, type ExtractReceiptOptions, type ReceiptExtraction } from "@/lib/extract";
 
 type Client = SupabaseClient<Database>;
@@ -89,8 +90,13 @@ async function readDraft(
   }
 }
 
-/** A link to a photo that works for 5 minutes, or null if this person may not see it. Use the person's own client. */
+/**
+ * A link to a photo that works for 5 minutes, or null if this person may not see it. Use the person's own client.
+ * A made-up receipt of the demo has a picture that comes with the app.
+ */
 export async function photoLink(supabase: Client, path: string) {
+  const demo = demoPictureUrl(path);
+  if (demo) return demo;
   const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 5 * 60);
   if (!error) return data.signedUrl;
   if ("statusCode" in error && error.statusCode === "404") return null;

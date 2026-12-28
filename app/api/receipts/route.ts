@@ -16,6 +16,8 @@ export async function POST(request: Request) {
   if (!user) return refuse(401, "signed_out");
   const member = await readMember(await createClient(), user.id);
   if (!member) return refuse(403, "no_store");
+  // The demo takes no photos and never asks the AI.
+  if (member.store.demo) return refuse(403, "demo");
 
   // Stops a big file early when the browser gives the size, as they all do. The form adds a little around the photo.
   // Without the size, proxy.ts keeps at most 10 MB, and the real size is checked below.

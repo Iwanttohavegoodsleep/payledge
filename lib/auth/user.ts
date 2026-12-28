@@ -11,7 +11,8 @@ export const getUser = cache(async () => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (!data) return null;
-  return { id: data.claims.sub, email: data.claims.email ?? "" };
+  // `demo` is a visitor who is trying the app, see lib/demo-store.ts. Only the server can set it.
+  return { id: data.claims.sub, email: data.claims.email ?? "", demo: data.claims.app_metadata?.demo === true };
 });
 
 /** Use this in every page and action that needs a signed-in person. A layout does not run again on each visit. */

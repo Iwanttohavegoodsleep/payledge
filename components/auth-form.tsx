@@ -29,6 +29,8 @@ type Props = {
   names?: { name: string; label: string; autoComplete: string; type?: "email" }[];
   hidden?: Record<string, string>;
   quiet?: boolean;
+  /** A quiet button for a grey panel. */
+  onPanel?: boolean;
 };
 
 /** Next.js keeps visited pages in the background. Start again when this one is left, so nobody finds what was typed. */
@@ -38,7 +40,7 @@ export function AuthForm(props: Props) {
   return <Form key={visit} {...props} />;
 }
 
-function Form({ action, button, busy, email, password, names = [], hidden = {}, quiet }: Props) {
+function Form({ action, button, busy, email, password, names = [], hidden = {}, quiet, onPanel }: Props) {
   const [state, submit, pending] = useActionState(async (previous: FormState, form: FormData): Promise<FormState> => {
     try {
       return await action(previous, form);
@@ -122,7 +124,7 @@ function Form({ action, button, busy, email, password, names = [], hidden = {}, 
           {state.error}
         </p>
       )}
-      <Button type="submit" variant={quiet ? "secondary" : "default"} disabled={waiting}>
+      <Button type="submit" variant={onPanel ? "outline" : quiet ? "secondary" : "default"} disabled={waiting}>
         {waiting ? busy : button}
       </Button>
       {state.offerResend && (

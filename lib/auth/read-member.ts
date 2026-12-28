@@ -5,7 +5,7 @@ import type { Database } from "@/lib/database.types";
 export async function readMember(supabase: SupabaseClient<Database>, userId: string) {
   const { data, error } = await supabase
     .from("store_members")
-    .select("role, display_name, stores (id, name, timezone)")
+    .select("role, display_name, stores (id, name, timezone, demo)")
     .eq("user_id", userId)
     .maybeSingle();
   // Without this, a database that is down would look like a person without a store.

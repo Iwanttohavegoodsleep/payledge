@@ -5,11 +5,11 @@ import { ReloadOnBack } from "@/components/reload-on-back";
 import { requireUser } from "@/lib/auth/user";
 
 async function Account() {
-  const { email } = await requireUser();
+  const { email, demo } = await requireUser();
   return (
     <>
-      <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">{email}</span>
-      <AuthForm action={signOut} button="Sign out" busy="Signing out" quiet />
+      <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">{demo ? "Demo" : email}</span>
+      <AuthForm action={signOut} button={demo ? "Leave the demo" : "Sign out"} busy={demo ? "Leaving" : "Signing out"} quiet />
     </>
   );
 }
