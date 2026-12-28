@@ -1,10 +1,12 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { z } from "zod";
-import { confirmPayment } from "@/app/(app)/scan/actions";
+import { confirmPayment, removePayment, setArrived } from "@/app/(app)/scan/actions";
 import { CheckForm } from "@/components/check-form";
+import { OwnerReceiptActions } from "@/components/owner-receipt-actions";
 import { ReceiptPaper } from "@/components/receipt-paper";
 import { ResultHeading } from "@/components/result-heading";
 import { buttonVariants } from "@/components/ui/button";
@@ -13,6 +15,7 @@ import { requireMember } from "@/lib/auth/member";
 import { needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
+import { formatDateTimeInZone, receiptLabels } from "@/lib/receipt-summary";
 import { photoLink } from "@/lib/receipts";
 import { createClient } from "@/lib/supabase/server";
 
@@ -30,11 +33,21 @@ async function readPayment(id: string) {
     const found = await supabase.from("payments").select("id").eq("id", data.duplicate_of).maybeSingle();
     first = !!found.data;
   }
-  return { ...data, first, photo: data.image_path && (await photoLink(supabase, data.image_path)) };
+  const [{ data: creator }, { data: storeRow }] = await Promise.all([
+    supabase.from("store_members").select("display_name").eq("user_id", data.created_by).maybeSingle(),
+    supabase.from("stores").select("timezone").eq("id", data.store_id).maybeSingle(),
+  ]);
+  return {
+    ...data,
+    first,
+    creatorName: creator?.display_name ?? null,
+    timeZone: storeRow?.timezone ?? "Asia/Manila",
+    photo: data.image_path && (await photoLink(supabase, data.image_path)),
+  };
 }
 
 async function Receipt({ params }: { params: Promise<{ id: string }> }) {
-  const { userId } = await requireMember();
+  const { userId, role } = await requireMember();
   const payment = await readPayment((await params).id);
   const { id, status, provider, amount_centavos: amount, reference_number: reference } = payment;
 
@@ -90,6 +103,8 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
   const paper = provider && amount && reference && (
     <ReceiptPaper paidWith={paidWith(provider, payment.provider_name)} amount={toPesos(amount)} reference={reference} />
   );
+  const labels = receiptLabels(payment);
+  const capturedLabel = formatDateTimeInZone(payment.captured_at, payment.timeZone);
   return (
     <Screen photo={payment.photo} photoLast>
       {paper && (
@@ -104,10 +119,42 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
       )}
       <div className="grid gap-1.5">
         {status === "saved" ? (
-          <ResultHeading>Receipt saved</ResultHeading>
+          <>
+            <ResultHeading>Receipt saved</ResultHeading>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {payment.creatorName ? `${payment.creatorName}, ${capturedLabel}` : capturedLabel}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {payment.arrived_at && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs text-success">
+                  <Check aria-hidden className="size-3.5" />
+                  Arrived
+                </span>
+              )}
+              {labels.edited && (
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">Edited</span>
+              )}
+              {labels.typedByHand && (
+                <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">Typed by hand</span>
+              )}
+            </div>
+          </>
         ) : status === "duplicate" ? (
           <>
             <ResultHeading problem>Already used</ResultHeading>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {payment.creatorName ? `${payment.creatorName}, ${capturedLabel}` : capturedLabel}
+            </p>
+            {(labels.edited || labels.typedByHand) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {labels.edited && (
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">Edited</span>
+                )}
+                {labels.typedByHand && (
+                  <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">Typed by hand</span>
+                )}
+              </div>
+            )}
             <p className="text-muted-foreground">
               A receipt with this reference number was saved before, so this one is not counted. Ask the customer for the new
               payment before handing over the items.
@@ -119,9 +166,21 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
             )}
           </>
         ) : (
-          <ResultHeading>This receipt was removed</ResultHeading>
+          <>
+            <ResultHeading>This receipt was removed</ResultHeading>
+            <p className="text-muted-foreground">
+              It is not counted in your total, and its reference number can be saved again.
+            </p>
+          </>
         )}
       </div>
+      {status === "saved" && role === "owner" && (
+        <OwnerReceiptActions
+          arrived={Boolean(payment.arrived_at)}
+          onToggleArrived={setArrived.bind(null, id, !payment.arrived_at)}
+          onRemove={removePayment.bind(null, id)}
+        />
+      )}
       <div className="grid gap-2">
         <Link href="/scan" className={buttonVariants({ size: "lg" })}>
           Scan another
