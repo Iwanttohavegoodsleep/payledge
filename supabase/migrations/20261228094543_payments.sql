@@ -107,14 +107,14 @@ begin
 end
 $$;
 
--- Keeps the first reading of a draft, and returns the one that is kept.
+-- Keeps the first reading of a draft, and returns the one that is kept. Returns null if it is no longer a draft.
 create function public.save_extraction(payment_id uuid, new_reading jsonb, model text) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 begin
   update public.payments p set ai_result = new_reading, ai_model = model
   where p.id = payment_id and p.status = 'draft' and p.ai_result is null;
-  return (select p.ai_result from public.payments p where p.id = payment_id);
+  return (select p.ai_result from public.payments p where p.id = payment_id and p.status = 'draft');
 end
 $$;
 

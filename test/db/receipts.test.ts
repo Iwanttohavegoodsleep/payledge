@@ -201,6 +201,15 @@ test("a payment that is no longer a draft gets no reading", async () => {
   };
   assert.deepEqual((await send(a, a.cashier, { caller }, id)).outcome, { reading: null, problem: "not_a_draft" });
   assert.equal((await rowOf(id)).ai_result, null);
+
+  // A slow second send, after the first one was read and discarded.
+  const slow = randomUUID();
+  const late: ReceiptModelCaller = async (input) => {
+    assert.equal((await send(a, a.cashier, undefined, slow)).outcome?.problem, null);
+    remove(slow, a.cashier.id);
+    return good(input);
+  };
+  assert.deepEqual((await send(a, a.cashier, { caller: late }, slow)).outcome, { reading: null, problem: "not_a_draft" });
 });
 
 test("a reference can be saved once for each store and provider, until it is removed", async () => {
