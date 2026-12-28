@@ -17,7 +17,7 @@ export async function Unfinished({ userId, timezone }: { userId: string; timezon
   if (error) throw new Error(`Could not read the unfinished receipts: ${error.code}`);
   if (data.length === 0) return null;
   return (
-    <section aria-labelledby="unfinished" className="mt-8 mb-6 grid gap-2">
+    <section aria-labelledby="unfinished" className="grid gap-2">
       <h2 id="unfinished" className="font-medium">
         Not saved yet
       </h2>

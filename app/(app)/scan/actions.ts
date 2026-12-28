@@ -42,3 +42,35 @@ export async function discardDraft(id: string, retake: boolean): Promise<{ error
   if (data !== "removed") return {};
   redirect(retake ? "/scan" : "/");
 }
+
+export type OwnerActionState = { error?: string };
+
+/** Owner ticks or unticks a saved payment as arrived after checking their e-wallet or bank. */
+export async function setArrived(id: string, arrived: boolean): Promise<OwnerActionState> {
+  const { role } = await requireMember();
+  if (role !== "owner") return { error: "Only the store owner can mark payments as arrived." };
+
+  const { error } = await (await createClient()).rpc("set_arrived", { payment_id: id, arrived });
+  if (error?.code === "42501") return { error: "Only the store owner can mark payments as arrived." };
+  if (error) {
+    console.error("Updating arrival failed:", error.code);
+    return { error: "We couldn't update this receipt. Try again in a minute." };
+  }
+  refresh();
+  return {};
+}
+
+/** Owner removes a wrong entry, freeing its reference number so the right receipt can be saved. */
+export async function removePayment(id: string): Promise<OwnerActionState> {
+  const { role } = await requireMember();
+  if (role !== "owner") return { error: "Only the store owner can remove a receipt." };
+
+  const { error } = await (await createClient()).rpc("remove_payment", { payment_id: id });
+  if (error?.code === "42501") return { error: "Only the store owner can remove a receipt." };
+  if (error) {
+    console.error("Removing a receipt failed:", error.code);
+    return { error: "We couldn't remove this receipt. Try again in a minute." };
+  }
+  refresh();
+  return {};
+}

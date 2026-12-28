@@ -105,8 +105,14 @@ isOneToOne: false
               "display_name": string,"email": string,"joined": boolean,"user_id": string
             }[]
                            },
+"remove_payment":
+{ Args: { "payment_id": string }; Returns: Database["public"]['Enums']["pay_status"]
+                           },
 "save_extraction":
 { Args: { "model": string,"new_reading": Json,"payment_id": string }; Returns: Json
+                           },
+"set_arrived":
+{ Args: { "arrived": boolean,"payment_id": string }; Returns: undefined
                            },
 "start_receipt":
 { Args: { "member_id": string,"payment_id": string,"photo_path": string }; Returns: {
