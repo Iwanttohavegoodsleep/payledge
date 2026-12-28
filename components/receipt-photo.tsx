@@ -1,13 +1,24 @@
 "use client";
 
 import { Camera, Image as Picture } from "lucide-react";
-import { useCallback, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { newId } from "@/lib/new-id";
 import { shrinkPhoto } from "@/lib/photo";
 
-type Step = "empty" | "working" | "failed" | Blob;
+/** The id is made here, once for each photo, so sending it again after a bad connection can't save it twice. */
+type Photo = { id: string; file: Blob };
+type Step = "empty" | "working" | "failed" | Photo;
 
-/** Take or choose a photo of a receipt, and see it. Starts again when the page is left, because staff share phones. */
+const problems: Record<number, string> = {
+  401: "You are signed out. Sign in, then scan the receipt again.",
+  403: "You are not in a store any more. Ask the owner.",
+  413: "This photo is too big. Take it again.",
+  415: "That file can't be used as a photo. Take it again.",
+};
+
+/** Take or choose a photo of a receipt, see it, and send it to be read. Starts again when the page is left, because staff share phones. */
 export function ReceiptPhoto() {
   const [visit, setVisit] = useState(0);
   useLayoutEffect(() => () => setVisit((number) => number + 1), []);
@@ -19,7 +30,14 @@ function Picker() {
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const newest = useRef(0);
-  const ready = step instanceof Blob;
+  const [uploading, setUploading] = useState(false);
+  const [opening, startOpening] = useTransition();
+  const sending = uploading || opening;
+  const [error, setError] = useState("");
+  const router = useRouter();
+  const ready = typeof step === "object";
+  // Leaving the page while a photo is on its way must not bring the person back.
+  useEffect(() => () => void newest.current++, []);
 
   async function pick({ target }: ChangeEvent<HTMLInputElement>) {
     const file = target.files?.[0];
@@ -28,20 +46,43 @@ function Picker() {
     if (!file) return;
     const turn = ++newest.current;
     setStep("working");
-    const result = await shrinkPhoto(file).catch(() => "failed" as const);
+    setError("");
+    const result = await shrinkPhoto(file).then(
+      (small) => ({ id: newId(), file: small }),
+      () => "failed" as const,
+    );
     // A slow photo must not replace one that was chosen after it.
     if (turn === newest.current) setStep(result);
+  }
+
+  async function send({ id, file }: Photo) {
+    const turn = newest.current;
+    setUploading(true);
+    setError("");
+    const form = new FormData();
+    form.set("id", id);
+    form.set("photo", file, "receipt.jpg");
+    const response = await fetch("/api/receipts", { method: "POST", body: form }).catch(() => null);
+    if (turn !== newest.current) return;
+    setUploading(false);
+    // Also when the AI couldn't read it: the photo is saved, and the next page asks for the values.
+    if (response?.ok) return startOpening(() => router.push(`/scan/${id}`));
+    setError(
+      !response
+        ? "Check your connection, then try again."
+        : (problems[response.status] ?? "We couldn't send the photo. Try again in a minute."),
+    );
   }
 
   return (
     <div className="relative flex flex-1 flex-col gap-4">
       {/* Always here, because screen readers only read out changes in a place they already know. */}
       <p role="status" className="sr-only">
-        {ready ? "The photo is ready" : step === "working" ? "Getting the photo ready" : ""}
+        {sending ? "Reading the receipt" : ready ? "The photo is ready" : step === "working" ? "Getting the photo ready" : ""}
       </p>
       <div className="grid min-h-72 flex-1 place-items-center rounded-xl bg-muted p-4 text-center">
         {ready ? (
-          <Preview photo={step} />
+          <Preview photo={step.file} />
         ) : step === "working" ? (
           <p aria-hidden className="text-muted-foreground">
             Getting the photo ready
@@ -54,14 +95,24 @@ function Picker() {
           <p className="max-w-72 text-muted-foreground">Fit the whole receipt in the photo, and hold the phone still.</p>
         )}
       </div>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
       <div className="grid gap-2">
+        {ready && (
+          <Button size="lg" disabled={sending} onClick={() => send(step)}>
+            {sending ? "Reading the receipt" : "Use this photo"}
+          </Button>
+        )}
         <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
         <input ref={gallery} type="file" accept="image/*" hidden onChange={pick} />
-        <Button size="lg" variant={ready ? "secondary" : "default"} onClick={() => camera.current?.click()}>
+        <Button size="lg" variant={ready ? "secondary" : "default"} disabled={sending} onClick={() => camera.current?.click()}>
           <Camera aria-hidden />
           {ready ? "Take it again" : "Take photo"}
         </Button>
-        <Button size="lg" variant="secondary" onClick={() => gallery.current?.click()}>
+        <Button size="lg" variant="secondary" disabled={sending} onClick={() => gallery.current?.click()}>
           <Picture aria-hidden />
           Choose from gallery
         </Button>
