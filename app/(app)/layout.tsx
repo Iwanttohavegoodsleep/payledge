@@ -2,13 +2,10 @@ import { Suspense } from "react";
 import { signOut } from "@/app/(auth)/actions";
 import { AuthForm } from "@/components/auth-form";
 import { ReloadOnBack } from "@/components/reload-on-back";
-import { getMember } from "@/lib/auth/member";
 import { requireUser } from "@/lib/auth/user";
 
 async function Account() {
-  const { email } = await requireUser();
-  // When the database is down, the page says so. The header must still show, with a way to sign out.
-  const demo = (await getMember().catch(() => null))?.store.demo;
+  const { email, demo } = await requireUser();
   return (
     <>
       <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">{demo ? "Demo" : email}</span>

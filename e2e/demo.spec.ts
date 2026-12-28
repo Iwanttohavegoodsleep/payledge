@@ -75,6 +75,7 @@ test("the demo refuses an uploaded photo and another reading, also when the rout
   await expect(page).toHaveURL(/\/scan\/[0-9a-f-]{36}$/);
   const again = await page.request.post(`/api/receipts/${page.url().split("/").at(-1)}/extract`);
   expect(again.status()).toBe(403);
+  expect(await again.json()).toEqual({ problem: "demo" });
   const { user } = (await readSession(page)).session;
   const { data } = await admin().from("store_members").select("stores (ai_reads)").eq("user_id", user.id).single();
   expect(data).toEqual({ stores: { ai_reads: 0 } });
@@ -87,6 +88,45 @@ test("a visitor can't invite anyone", async ({ page }) => {
   await expect(page.getByText("In your own store, you type a name and an email here.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Send invite" })).toBeHidden();
   await noSidewaysScroll(page);
+});
+
+test("a double tap scans once, and leaving during a scan stays on the page they went to", async ({ page }) => {
+  await openDemo(page);
+  const { user } = (await readSession(page)).session;
+  const drafts = async () =>
+    (await admin().from("payments").select("id").eq("created_by", user.id).eq("status", "draft")).data!.length;
+  await page.getByRole("link", { name: "Scan a receipt" }).click();
+  await page.getByRole("button", { name: /^A new payment/ }).dblclick();
+  await expect(heading(page, "Same as the photo?")).toBeVisible();
+  expect(await drafts()).toBe(1);
+
+  await page.goto("/scan");
+  // A slow connection, so there is time to leave.
+  await page.route("**/scan", async (route) => {
+    if (route.request().method() === "POST") await new Promise((next) => setTimeout(next, 1500));
+    await route.continue();
+  });
+  const answered = page.waitForResponse((response) => response.request().method() === "POST");
+  await page.getByRole("button", { name: /^A blurry photo/ }).click();
+  await page.getByRole("link", { name: "Back" }).click();
+  await answered;
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL("/");
+  expect(await drafts()).toBe(2);
+});
+
+test("after a demo store is deleted, its visitor can start a new one", async ({ page }) => {
+  await openDemo(page);
+  const { user } = (await readSession(page)).session;
+  const { data } = await admin().from("store_members").select("store_id").eq("user_id", user.id).single();
+  const old = new Date(Date.now() - 25 * 3_600_000).toISOString();
+  expect((await admin().from("stores").update({ created_at: old }).eq("id", data!.store_id)).error).toBeNull();
+  expect((await admin().rpc("clear_old_demos")).error).toBeNull();
+  await page.goto("/");
+  await expect(heading(page, "This demo has ended")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave the demo" })).toBeVisible();
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect(total(page)).toHaveText("₱4,230.50");
 });
 
 test("the server refuses an invite from a demo store, also without the page's help", async ({ page }) => {

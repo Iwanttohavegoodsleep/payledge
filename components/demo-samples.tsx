@@ -1,9 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { demoSamples } from "@/lib/demo";
 
-type Props = { scan: (picture: string) => Promise<{ error?: string }> };
+type Props = { scan: (picture: string) => Promise<{ id: string } | { error: string }> };
 
 /** The demo's scan page: made-up receipts to pick from, instead of a camera. Starts again when the page is left. */
 export function DemoSamples(props: Props) {
@@ -13,21 +14,34 @@ export function DemoSamples(props: Props) {
 }
 
 function Samples({ scan }: Props) {
-  const [busy, start] = useTransition();
+  const router = useRouter();
+  const [scanning, setScanning] = useState(false);
+  const [opening, startOpening] = useTransition();
+  const busy = scanning || opening;
   const [picked, setPicked] = useState("");
   const [error, setError] = useState("");
+  const visits = useRef(0);
+  // Leaving the page during a scan must not bring the person back.
+  useEffect(() => () => void visits.current++, []);
 
-  function pick(picture: string) {
+  // Not all in one transition: React would then hold back a press on "Back" until the scan is done.
+  async function pick(picture: string) {
+    const visit = visits.current;
     setPicked(picture);
     setError("");
-    start(async () => {
-      try {
-        setError((await scan(picture)).error ?? "");
-      } catch (error) {
-        // The browser throws a TypeError when it can't reach the server. Anything else, such as a redirect, is for Next.js.
-        if (!(error instanceof TypeError)) throw error;
-        setError("Check your connection, then try again.");
-      }
+    setScanning(true);
+    const answer = await scan(picture).catch((error: unknown) => {
+      // The browser throws a TypeError when it can't reach the server. Anything else, such as a redirect, is for Next.js.
+      if (!(error instanceof TypeError)) throw error;
+      return { error: "Check your connection, then try again." };
+    });
+    if (visit !== visits.current) return;
+    setScanning(false);
+    if ("error" in answer) return setError(answer.error);
+    startOpening(() => {
+      router.push(`/scan/${answer.id}`);
+      // Or the Back button shows the home page as it was, without this receipt.
+      router.refresh();
     });
   }
 

@@ -2,14 +2,27 @@
 -- photos for these stores, so nothing in them is ever sent to the AI.
 alter table public.stores add column demo boolean not null default false;
 
+-- How many demos were started in the last hour.
+create function private.recent_demos() returns bigint
+language sql stable security definer set search_path = ''
+as $$
+  select count(*) from public.stores s where s.demo and s.created_at > now() - interval '1 hour'
+$$;
+revoke execute on function private.recent_demos() from public;
+
 -- Makes a demo store with its people and receipts, all or nothing. Someone who already has a store is refused, so
--- starting twice can't add the receipts twice. The server makes the logins and the receipts, see lib/demo.ts.
-create function public.start_demo(store_name text, people jsonb, receipts jsonb) returns uuid
+-- starting twice can't add the receipts twice. The server makes the logins and the receipts, see lib/demo-store.ts.
+create function public.start_demo(store_name text, people jsonb, receipts jsonb, hourly_limit integer) returns uuid
 language plpgsql security definer set search_path = ''
 as $$
 declare
   new_store uuid;
 begin
+  -- One start at a time, or many at once would pass the limit together.
+  perform pg_advisory_xact_lock(hashtext('start_demo'));
+  if private.recent_demos() >= hourly_limit then
+    raise exception 'Too many demos' using errcode = 'program_limit_exceeded';
+  end if;
   insert into public.stores (name, demo) values (store_name, true) returning id into new_store;
   insert into public.store_members (user_id, store_id, role, display_name)
   select p.id, new_store, p.role, p.name
@@ -59,9 +72,14 @@ create function public.clear_old_demos() returns bigint
 language plpgsql security definer set search_path = ''
 as $$
 declare
-  old uuid[] := array(select s.id from public.stores s where s.demo and s.created_at < now() - interval '1 day');
+  old uuid[];
 begin
   begin
+    -- Locks the stores first, as scan_demo_receipt does, or the two could wait for each other. A store that is in use
+    -- right now is for the next time.
+    old := array(
+      select s.id from public.stores s where s.demo and s.created_at < now() - interval '1 day' for update skip locked
+    );
     delete from public.payments p where p.store_id = any (old);
     delete from public.store_members m where m.store_id = any (old);
     delete from public.stores s where s.id = any (old);
@@ -69,15 +87,40 @@ begin
     delete from auth.users u
     where u.raw_app_meta_data ->> 'demo' = 'true' and u.created_at < now() - interval '1 day'
       and not exists (select from public.store_members m where m.user_id = u.id);
-  exception when foreign_key_violation then
-    -- Someone scanned in an old demo store just now. The next visitor's start clears it.
+  exception when foreign_key_violation or deadlock_detected then
+    -- Someone saved a receipt in an old demo store just now. The next visitor's start clears it.
     null;
   end;
-  return (select count(*) from public.stores s where s.demo and s.created_at > now() - interval '1 hour');
+  return private.recent_demos();
 end
 $$;
 
-revoke execute on function public.start_demo(text, jsonb, jsonb), public.scan_demo_receipt(uuid, uuid, text, jsonb),
+revoke execute on function public.start_demo(text, jsonb, jsonb, integer), public.scan_demo_receipt(uuid, uuid, text, jsonb),
   public.clear_old_demos() from public, anon, authenticated;
-grant execute on function public.start_demo(text, jsonb, jsonb), public.scan_demo_receipt(uuid, uuid, text, jsonb),
+grant execute on function public.start_demo(text, jsonb, jsonb, integer), public.scan_demo_receipt(uuid, uuid, text, jsonb),
   public.clear_old_demos() to service_role;
+
+-- A visitor has a real session, so they can ask Supabase itself to change the login. This refuses it. For a new email
+-- address Supabase sends its mail before that, as it does for anyone who signs up, and within the same limit.
+-- Supabase changes a new login while it makes it, so this counts from the first sign-in. Signing in and out changes
+-- none of these.
+create function private.keep_demo_login() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  raise exception 'A demo login can''t be changed' using errcode = 'insufficient_privilege';
+end
+$$;
+revoke execute on function private.keep_demo_login() from public;
+
+create trigger keep_demo_login before update on auth.users for each row
+when (
+  old.raw_app_meta_data ->> 'demo' = 'true' and old.last_sign_in_at is not null and (
+    new.email is distinct from old.email
+    or new.encrypted_password is distinct from old.encrypted_password
+    or new.email_change is distinct from old.email_change
+    or new.phone_change is distinct from old.phone_change
+    or new.raw_user_meta_data is distinct from old.raw_user_meta_data
+  )
+)
+execute function private.keep_demo_login();

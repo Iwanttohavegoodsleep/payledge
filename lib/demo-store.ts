@@ -88,10 +88,18 @@ export async function startDemo(admin: SupabaseClient<Database>, limit = startsP
       { id: leo.id, role: "cashier", name: "Leo" },
     ];
     const receipts = demoPayments({ owner: bea.id, ana: ana.id, leo: leo.id });
-    const { error } = await admin.rpc("start_demo", { store_name: "Bea's Store", people, receipts });
+    const args = { store_name: "Bea's Store", people, receipts, hourly_limit: limit };
+    // Also when the request itself fails, the logins must go.
+    const { error } = await admin.rpc("start_demo", args).then((answer) => answer, () => ({ error: { code: "no_answer" } }));
     if (!error) return bea.login;
     problem = error.code;
   }
-  for (const { id } of made) if (id) await admin.auth.admin.deleteUser(id);
+  for (const { id } of made) {
+    const left = id && (await admin.auth.admin.deleteUser(id)).error;
+    // clear_old_demos deletes it after a day.
+    if (left) console.error("A demo login was not cleaned up:", id, left.code);
+  }
+  // Others started at the same moment.
+  if (problem === "54000") return "busy";
   throw new Error(`Could not make a demo store: ${problem ?? made.map(({ error }) => error ?? "ok").join(", ")}`);
 }

@@ -41,6 +41,7 @@ A new demo store has 11 receipts.
 ## Watch out
 
 - After 100 starts in an hour the button says "Many people are trying the demo now". Many test runs in a row can do that too. `npm run db:reset` helps, and empties the local database.
+- A visitor whose demo store was deleted sees "This demo has ended" with **Start over**, for up to an hour. After that they are signed out.
 - Old demo stores are deleted when the next visitor presses **Try the demo**, not by a clock.
 - Just after midnight in Manila, all of today's receipts are from the last few minutes.
 - The pictures are in `public/demo`. After a change in `lib/demo.ts`, run `npx tsx scripts/demo-photos.mts`.

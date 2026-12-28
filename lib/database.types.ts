@@ -121,7 +121,7 @@ isOneToOne: false
 { Args: { "arrived": boolean,"payment_id": string }; Returns: undefined
                            },
 "start_demo":
-{ Args: { "people": Json,"receipts": Json,"store_name": string }; Returns: string
+{ Args: { "hourly_limit": number,"people": Json,"receipts": Json,"store_name": string }; Returns: string
                            },
 "start_receipt":
 { Args: { "member_id": string,"payment_id": string,"photo_path": string }; Returns: {

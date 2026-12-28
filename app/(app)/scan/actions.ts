@@ -31,8 +31,8 @@ export async function confirmPayment(id: string, _: CheckState, form: FormData):
   return {};
 }
 
-/** Scans one of the made-up receipts of the demo. The answer is stored, so the AI is not asked. */
-export async function scanSample(picture: string): Promise<{ error?: string }> {
+/** Scans one of the made-up receipts of the demo, and gives its id. The answer is stored, so the AI is not asked. */
+export async function scanSample(picture: string): Promise<{ id: string } | { error: string }> {
   const { userId, store } = await requireMember();
   if (!store.demo || !isDemoSample(picture)) return { error: "This receipt is only in the demo." };
   const id = randomUUID();
@@ -47,8 +47,7 @@ export async function scanSample(picture: string): Promise<{ error?: string }> {
     console.error("Scanning a demo receipt failed:", error.code);
     return { error: "We couldn't scan the receipt. Try again in a minute." };
   }
-  refresh();
-  redirect(`/scan/${id}`);
+  return { id };
 }
 
 /** Puts a draft away, and opens the scan page to take the photo again, or the home page. */

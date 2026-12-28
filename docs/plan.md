@@ -205,7 +205,7 @@ Known limit: two different banks, or two "other" wallets, that show the same ref
 
 "Try the demo" opens a store with made-up receipts, without an account. Visitors scan made-up receipts with stored answers. They can't upload a photo, so nobody's real receipt ends up there and a visit costs nothing.
 
-Each visitor gets a demo store of their own (`stores.demo`), with three logins that nobody knows the password of. So one visitor can't spoil it for another, also at the same moment. "Start over" makes a new one. The next start deletes demo stores and logins that are older than a day. More than 100 starts in an hour are refused, and a demo store holds at most 200 receipts.
+Each visitor gets a demo store of their own (`stores.demo`), with three logins that nobody knows the password of, and that a visitor can't change. So one visitor can't spoil it for another, also at the same moment. "Start over" makes a new one. The next start deletes demo stores and logins that are older than a day. More than 100 starts in an hour are refused, and a demo store holds at most 200 receipts.
 
 The receipts and their stored answers are in `lib/demo.ts`. Their pictures come with the app, so nothing is saved in storage: `image_path` is `demo/<payment id>/<picture>.jpg`.
 
