@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import type { Json } from "@/lib/database.types";
-import { admin, heading, join, signInNew } from "./helpers";
+import { createClient } from "@supabase/supabase-js";
+import { sql } from "../test/db/helpers/sql";
+import { admin, heading, join, newEmail, password, signInNew } from "./helpers";
 
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true });
 const noSidewaysScroll = async (page: Page) =>
@@ -30,6 +32,19 @@ async function seedPayment(opts: {
   return id;
 }
 
+/** A cashier of this store who is signed in without a page. */
+async function createPerson(store_id: string) {
+  const email = newEmail();
+  const { data } = await admin().auth.admin.createUser({ email, password, email_confirm: true });
+  const row = { user_id: data.user!.id, store_id, role: "cashier", display_name: "Leo" };
+  expect((await admin().from("store_members").insert(row)).error).toBeNull();
+  const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { persistSession: false },
+  });
+  expect((await client.auth.signInWithPassword({ email, password })).error).toBeNull();
+  return { id: data.user!.id, client };
+}
+
 test("a new store has an empty list, and other days can be opened", async ({ page }) => {
   await signInNew(page, (id) => join(id, true, "owner"));
   await expect(page.getByTestId("day-total")).toHaveText("₱0.00");
@@ -38,13 +53,68 @@ test("a new store has an empty list, and other days can be opened", async ({ pag
   await expect(page.getByText("No receipts were saved on this day.")).toBeVisible();
   await page.getByRole("link", { name: "Next day" }).click();
   await expect(page.getByText("No receipts saved today yet. Scan a receipt to add one.")).toBeVisible();
-  for (const day of ["2026-02-30", "2999-01-01", "x"]) {
+  for (const day of ["0100-01-01", "2026-02-30", "2999-01-01", "x"]) {
     await page.goto(`/?day=${day}`);
     await expect(page.getByText("No receipts saved today yet. Scan a receipt to add one.")).toBeVisible();
   }
   await page.goto("/?q=---");
   await expect(heading(page, "Made-up Store")).toBeVisible();
   await expect(page.getByRole("heading", { name: "0 matching receipts" })).toBeVisible();
+  await noSidewaysScroll(page);
+});
+
+test("the search keeps the day, and coming back to the list shows what others saved meanwhile", async ({ page }) => {
+  const owner = await signInNew(page, (id) => join(id, true, "owner"));
+  const { data } = await admin().from("store_members").select("store_id").eq("user_id", owner).single();
+  await page.getByRole("link", { name: "Day before" }).click();
+  await expect(page.getByText("No receipts were saved on this day.")).toBeVisible();
+  const before = page.url();
+  const search = page.getByLabel("Search by reference number");
+  await search.fill("nothing like it");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("heading", { name: "0 matching receipts" })).toBeVisible();
+  await page.getByRole("link", { name: "Clear" }).click();
+  await expect(page).toHaveURL(before);
+  await expect(search).toHaveValue("");
+  await page.getByRole("link", { name: "Next day" }).click();
+  await expect(page).toHaveURL("/");
+
+  await search.fill("typed and left");
+  await page.getByRole("link", { name: "Staff" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /cashier/i })).toBeVisible();
+  // Another person saves a receipt on their own phone.
+  const other = await createPerson(data!.store_id);
+  const id = await seedPayment({ storeId: data!.store_id, userId: other.id, provider: "maya", amount: 7000, reference: "x" });
+  const saved = await other.client.rpc("confirm_payment", {
+    payment_id: id, new_provider: "maya", new_provider_name: "", new_amount: 7000, new_reference: "AB-1",
+  });
+  expect(saved.data).toBe("saved");
+  await page.goBack();
+  await expect(page.getByTestId("day-total")).toHaveText("₱70.00");
+  await expect(page.getByRole("img", { name: /^Sales by hour: \d+ [AP]M ₱70\.00$/ })).toBeVisible();
+  await expect(search).toHaveValue("");
+});
+
+test("on a day open from 5 AM to 10 PM, no bar covers the next one", async ({ page }) => {
+  const owner = await signInNew(page, (id) => join(id, true, "owner"));
+  const { data } = await admin().from("store_members").select("store_id").eq("user_id", owner).single();
+  const { id: userId, client } = await createPerson(data!.store_id);
+  for (const time of ["05:20", "22:20"]) {
+    const id = await seedPayment({ storeId: data!.store_id, userId, provider: "maya", amount: 7000, reference: "x" });
+    const saved = await client.rpc("confirm_payment", {
+      payment_id: id, new_provider: "maya", new_provider_name: "", new_amount: 7000, new_reference: `AB-${time}`,
+    });
+    expect(saved.data).toBe("saved");
+    expect(sql(`update public.payments set captured_at = '2026-01-05T${time}:00+08:00' where id = '${id}'`)).toBe("");
+  }
+  await page.goto("/?day=2026-01-05");
+  const chart = page.getByRole("img", { name: "Sales by hour: 5 AM ₱70.00, 10 PM ₱70.00" });
+  await expect(chart).toBeVisible();
+  const boxes = await chart.locator(".bg-bar").evaluateAll((bars) =>
+    bars.map((bar) => bar.getBoundingClientRect()).map(({ left, right }) => ({ left, right })),
+  );
+  expect(boxes).toHaveLength(18);
+  boxes.slice(1).forEach(({ left }, index) => expect(left).toBeGreaterThan(boxes[index].right));
   await noSidewaysScroll(page);
 });
 
@@ -141,7 +211,7 @@ test("owner sees daily total, provider/cashier breakdown, duplicates, search, ti
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText("Remove this receipt? It leaves the total, and you can't bring it back.")).toBeVisible();
   await page.getByRole("button", { name: "Remove" }).click();
-  await expect(heading(page, "This receipt was removed")).toBeVisible();
+  await expect(heading(page, "This receipt was removed")).toBeFocused();
 
   // Total drops to ₱750.00 after removing p1.
   await page.goto("/");

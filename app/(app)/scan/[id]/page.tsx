@@ -130,11 +130,12 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
       <div className="grid gap-1.5">
         {status === "saved" ? (
           <>
-            <ResultHeading>Receipt saved</ResultHeading>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            {/* The keys make the heading take the focus again when the receipt is removed. */}
+            <ResultHeading key="saved">Receipt saved</ResultHeading>
+            <p className="text-xs text-muted-foreground tabular-nums wrap-anywhere">
               Scanned {payment.creatorName && `by ${payment.creatorName}, `}{capturedLabel}
             </p>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 empty:hidden">
               {payment.arrived_at && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs text-success">
                   <Check aria-hidden className="size-3.5" />
@@ -152,7 +153,7 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
         ) : status === "duplicate" ? (
           <>
             <ResultHeading problem>Already used</ResultHeading>
-            <p className="text-xs text-muted-foreground tabular-nums">
+            <p className="text-xs text-muted-foreground tabular-nums wrap-anywhere">
               Scanned {payment.creatorName && `by ${payment.creatorName}, `}{capturedLabel}
             </p>
             {(labels.edited || labels.typedByHand) && (
@@ -177,7 +178,7 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
           </>
         ) : (
           <>
-            <ResultHeading>This receipt was removed</ResultHeading>
+            <ResultHeading key="removed">This receipt was removed</ResultHeading>
             <p className="text-muted-foreground">
               It is not in the total, and its reference number can be used again.
             </p>

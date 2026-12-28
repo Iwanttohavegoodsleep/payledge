@@ -55,7 +55,7 @@ function Actions({ arrived, setArrived, remove }: Props) {
             <Button size="lg" variant="outline" className="text-destructive" disabled={busy} onClick={() => run(remove)}>
               {busy ? "Removing" : "Remove"}
             </Button>
-            {/* Where the first "Remove" was, so a double tap removes nothing. */}
+            {/* On the side where the first "Remove" was, so a double tap removes nothing. */}
             <Button
               size="lg"
               variant="outline"

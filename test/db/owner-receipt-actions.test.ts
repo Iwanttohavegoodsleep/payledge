@@ -133,8 +133,54 @@ test("a day with more than 1,000 receipts counts all of them, for the owner and 
   insert(store.owner, 1, "2026-12-28T16:00:00Z");
   for (const [person, saved] of [[store.owner, 2100], [store.cashier, 1000]] as const) {
     const rows = await readDay(person.client, "2026-12-27T16:00:00Z", "2026-12-28T16:00:00Z");
+    assert.equal(rows.length, saved + 1);
     assert.equal(new Set(rows.map(({ id }) => id)).size, saved + 1);
+    assert.deepEqual(rows.map(({ captured_at }) => captured_at), rows.map(({ captured_at }) => captured_at).sort().reverse());
     assert.equal(summarizeDay(rows, {}, "Asia/Manila").dayTotal, saved * 100);
   }
   assert.deepEqual(await readDay(b.owner.client, "2026-12-27T16:00:00Z", "2026-12-28T16:00:00Z"), []);
+});
+
+test("receipts that are saved or removed while the pages load break nothing, and none counts twice", async () => {
+  const store = await makeStore();
+  const at = "2026-12-28T01:00:00Z";
+  const add = (id: string) =>
+    `insert into public.payments (id, store_id, created_by, status, provider, amount_centavos, reference_number, captured_at)
+      select ${id}, '${store.id}', '${store.owner.id}', 'saved', 'gcash', 100, gen_random_uuid()::text, '${at}'`;
+  assert.equal(sql(`${add("gen_random_uuid()")} from generate_series(1, 1001)`), "");
+  for (const change of [
+    // Before the first id of all.
+    add("'00000000-0000-4000-8000-000000000001'"),
+    `delete from public.payments where store_id = '${store.id}' and id in
+      (select id from public.payments where store_id = '${store.id}' order by id desc limit 5)`,
+  ]) {
+    let pages = 0;
+    // Makes the change after the first page.
+    const client = new Proxy(store.owner.client, {
+      get(target, key) {
+        if (key === "from" && ++pages === 2) assert.equal(sql(change), "");
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const rows = await readDay(client, "2026-12-28T00:00:00Z", "2026-12-29T00:00:00Z");
+    assert.equal(pages, 2);
+    assert.equal(new Set(rows.map(({ id }) => id)).size, rows.length);
+  }
+});
+
+test("an owner can remove only what was saved, and arrival needs an answer", async () => {
+  const draftId = randomUUID();
+  const started = await admin.rpc("start_receipt", { payment_id: draftId, member_id: a.cashier.id, photo_path: photoPath(a.id, draftId) });
+  assert.equal(started.error, null);
+  const first = await savePayment(a, a.cashier);
+  const again = await savePayment(a, a.cashier, first.reference);
+  for (const [id, status] of [[draftId, "draft"], [again.id, "duplicate"]]) {
+    assert.equal((await a.owner.client.rpc("remove_payment", { payment_id: id })).error?.code, "23514");
+    assert.equal((await rowOf(id)).status, status);
+  }
+  assert.equal((await a.owner.client.rpc("set_arrived", { payment_id: first.id, arrived: true })).error, null);
+  const nothing = null as unknown as boolean;
+  assert.equal((await a.owner.client.rpc("set_arrived", { payment_id: first.id, arrived: nothing })).error?.code, "23514");
+  assert.ok((await rowOf(first.id)).arrived_at);
 });

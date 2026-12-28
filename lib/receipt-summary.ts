@@ -19,10 +19,11 @@ export function dayInZone(date: Date, timeZone: string): string {
   }).format(date);
 }
 
-/** Validates a YYYY-MM-DD string (checks real calendar date). */
+/** Whether this is a real date, written as YYYY-MM-DD, from 2000 on. */
 export function isValidDay(day: string): boolean {
   if (!DAY_RE.test(day)) return false;
   const [y, m, d] = day.split("-").map(Number);
+  if (y < 2000) return false;
   const check = new Date(Date.UTC(y, m - 1, d));
   return check.getUTCFullYear() === y && check.getUTCMonth() === m - 1 && check.getUTCDate() === d;
 }
@@ -68,44 +69,26 @@ export function formatDateTimeInZone(iso: string, timeZone: string): string {
   }).format(new Date(iso));
 }
 
-/** Returns the UTC ISO timestamp for 00:00:00 of `day` in `timeZone`. */
-function midnightUtc(day: string, timeZone: string): Date {
-  const [y, m, d] = day.split("-").map(Number);
-  // Start with UTC midnight and iteratively adjust by the local offset at that instant.
-  let guess = Date.UTC(y, m - 1, d, 0, 0, 0);
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
-  for (let i = 0; i < 3; i++) {
-    const parts = Object.fromEntries(fmt.formatToParts(new Date(guess)).map((p) => [p.type, p.value]));
-    const localAsUtc = Date.UTC(
-      Number(parts.year),
-      Number(parts.month) - 1,
-      Number(parts.day),
-      Number(parts.hour === "24" ? 0 : parts.hour),
-      Number(parts.minute),
-      Number(parts.second),
-    );
-    const desired = Date.UTC(y, m - 1, d, 0, 0, 0);
-    const diff = desired - localAsUtc;
-    if (diff === 0) break;
-    guess += diff;
+/** The first moment of `day` in `timeZone`. That is 1:00 AM where the clock skips midnight, as in Cairo in spring. */
+function startOfDay(day: string, timeZone: string): Date {
+  const format = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+  // No place is more than 14 hours from UTC. Halve the time between until the moment is found.
+  const middle = Date.parse(`${day}T00:00:00Z`);
+  let before = middle - 15 * 3_600_000;
+  let after = middle + 15 * 3_600_000;
+  while (after - before > 1) {
+    const half = Math.floor((before + after) / 2);
+    if (format.format(half) >= day) after = half;
+    else before = half;
   }
-  return new Date(guess);
+  return new Date(after);
 }
 
 /** Returns exact UTC bounds `[start, end)` for a calendar day in `timeZone`. */
 export function dayBoundsUtc(day: string, timeZone: string): { start: string; end: string } {
   return {
-    start: midnightUtc(day, timeZone).toISOString(),
-    end: midnightUtc(shiftDay(day, 1), timeZone).toISOString(),
+    start: startOfDay(day, timeZone).toISOString(),
+    end: startOfDay(shiftDay(day, 1), timeZone).toISOString(),
   };
 }
 
@@ -171,16 +154,16 @@ export type CashierTotal = {
 
 export type HourBar = {
   hour: number;
+  /** Such as "2 PM". */
+  name: string;
+  /** What to write under the bar. Empty for some of them when there are many. */
   label: string;
   total: number;
   heightPct: number;
 };
 
-function formatHourLabel(hour: number, showMeridiem: boolean): string {
-  const suffix = hour < 12 ? "AM" : "PM";
-  const h12 = hour % 12 === 0 ? 12 : hour % 12;
-  return showMeridiem ? `${h12} ${suffix}` : String(h12);
-}
+const twelve = (hour: number) => String(hour % 12 || 12);
+const hourName = (hour: number) => `${twelve(hour)} ${hour < 12 ? "AM" : "PM"}`;
 
 /** Summarizes a day's payments. Only `saved` entries count toward totals and charts. */
 export function summarizeDay(
@@ -193,6 +176,7 @@ export function summarizeDay(
 
   let dayTotal = 0;
   let arrivedTotal = 0;
+  // One person writes "BPI" and another "bpi".
   const providerMap = new Map<string, ProviderTotal>();
   const cashierMap = new Map<string, CashierTotal>();
   const hourMap = new Map<number, number>();
@@ -203,11 +187,12 @@ export function summarizeDay(
     if (p.arrived_at) arrivedTotal += amt;
 
     const pLabel = p.provider ? paidWith(p.provider, p.provider_name) : "Other";
-    const prov = providerMap.get(pLabel) ?? { label: pLabel, total: 0, arrived: 0, count: 0 };
+    const key = pLabel.trim().toLowerCase();
+    const prov = providerMap.get(key) ?? { label: pLabel, total: 0, arrived: 0, count: 0 };
     prov.total += amt;
     if (p.arrived_at) prov.arrived += amt;
     prov.count += 1;
-    providerMap.set(pLabel, prov);
+    providerMap.set(key, prov);
 
     const cName = cashierNames[p.created_by] ?? "Cashier";
     const cash = cashierMap.get(p.created_by) ?? { userId: p.created_by, name: cName, total: 0, count: 0 };
@@ -228,17 +213,21 @@ export function summarizeDay(
     const minH = Math.min(...hours);
     const maxH = Math.max(...hours);
     const maxVal = Math.max(...hourMap.values());
-    byHour = [];
-    for (let h = minH; h <= maxH; h++) {
-      const total = hourMap.get(h) ?? 0;
-      const showMeridiem = h === minH || h === 12 || h === 0;
-      byHour.push({
-        hour: h,
-        label: formatHourLabel(h, showMeridiem),
+    // At most 8 labels fit on a phone.
+    const step = Math.ceil((maxH - minH + 1) / 8);
+    byHour = Array.from({ length: maxH - minH + 1 }, (_, i) => {
+      const hour = minH + i;
+      const total = hourMap.get(hour) ?? 0;
+      // AM or PM only on the first label of each.
+      const first = i === 0 || (hour >= 12 && hour - step < 12);
+      return {
+        hour,
+        name: hourName(hour),
+        label: i % step ? "" : first ? hourName(hour) : twelve(hour),
         total,
-        heightPct: maxVal > 0 && total > 0 ? Math.max(12, Math.round((total / maxVal) * 100)) : 0,
-      });
-    }
+        heightPct: total > 0 ? Math.max(12, Math.round((total / maxVal) * 100)) : 0,
+      };
+    });
   }
 
   return {

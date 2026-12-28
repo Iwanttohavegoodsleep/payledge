@@ -17,7 +17,7 @@ begin
     raise exception 'Payment not found in your store' using errcode = 'insufficient_privilege';
   end if;
 
-  if payment.status <> 'saved' then
+  if payment.status <> 'saved' or arrived is null then
     raise exception 'Only saved payments can be marked as arrived' using errcode = 'check_violation';
   end if;
 
@@ -52,6 +52,10 @@ begin
 
   if payment.status = 'removed' then
     return 'removed';
+  end if;
+  -- A draft belongs to who took the photo, and a duplicate shows that a receipt was used twice.
+  if payment.status <> 'saved' then
+    raise exception 'Only saved payments can be removed' using errcode = 'check_violation';
   end if;
 
   update public.payments p

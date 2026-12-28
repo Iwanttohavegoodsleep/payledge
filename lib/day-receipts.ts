@@ -12,17 +12,22 @@ export const summaryColumns =
 export async function readDay(supabase: SupabaseClient<Database>, start: string, end: string) {
   const rows: SummaryPayment[] = [];
   for (;;) {
-    const { data, error, count } = await supabase
+    let query = supabase
       .from("payments")
       .select(summaryColumns, { count: "exact" })
       .gte("captured_at", start)
       .lt("captured_at", end)
       .in("status", ["saved", "duplicate"])
-      .order("captured_at", { ascending: false })
       .order("id")
-      .range(rows.length, rows.length + 999);
+      .limit(1000);
+    // Goes on after the last id, not after a number of rows: one that is saved or removed meanwhile would shift them.
+    const last = rows.at(-1);
+    if (last) query = query.gt("id", last.id);
+    const { data, error, count } = await query;
     if (error) throw new Error(`Could not load receipts: ${error.code}`);
     rows.push(...data);
-    if (data.length === 0 || rows.length >= (count ?? 0)) return rows;
+    // The count is of this page and what comes after it.
+    if (data.length === 0 || data.length >= (count ?? 0)) break;
   }
+  return rows.sort((a, b) => Date.parse(b.captured_at) - Date.parse(a.captured_at));
 }

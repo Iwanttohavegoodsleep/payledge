@@ -1,6 +1,7 @@
 import { Camera, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { KeepFresh } from "@/components/keep-fresh";
 import { OwnerNav } from "@/components/owner-nav";
 import { ReceiptSearch } from "@/components/receipt-search";
 import { Unfinished } from "@/components/unfinished";
@@ -47,6 +48,8 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   const today = dayInZone(new Date(), timeZone);
   const rawDay = firstParam(params.day);
   const day = rawDay && isValidDay(rawDay) && rawDay <= today ? rawDay : today;
+  // No day in the address for today, or the page would stay on it after midnight.
+  const dayInAddress = day === today ? undefined : day;
   const query = firstParam(params.q);
   const refKey = normalizeReferenceKey(query);
 
@@ -65,13 +68,14 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
 
     return (
       <>
+        <KeepFresh />
         {owner && <OwnerNav current="/" />}
         <div className="mb-6 grid gap-6">
           <div className="grid gap-1.5">
             {!owner && <p className="text-muted-foreground wrap-anywhere">{name}</p>}
             <h1 className="text-lg font-medium tracking-tight wrap-anywhere">{store.name}</h1>
           </div>
-          <ReceiptSearch key={query} query={query} day={day} />
+          <ReceiptSearch query={query} day={dayInAddress} />
           <section className="grid gap-3">
             <h2 className="text-base font-medium">
               {results.length === 1
@@ -131,7 +135,8 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
 
   return (
     <>
-      {owner && <OwnerNav current="/" />}
+      <KeepFresh />
+        {owner && <OwnerNav current="/" />}
       <div className="mb-6 grid gap-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="grid gap-1">
@@ -140,7 +145,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
             <p className="total mt-1" data-testid="day-total">
               {toPesos(summary.dayTotal)}
             </p>
-            <p className="text-muted-foreground">{subtitle}</p>
+            <p className="text-muted-foreground wrap-anywhere">{subtitle}</p>
           </div>
           <div className="flex items-center gap-1 whitespace-nowrap">
             <Link
@@ -157,7 +162,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
               </span>
             ) : (
               <Link
-                href={`/?day=${nextDay}`}
+                href={nextDay === today ? "/" : `/?day=${nextDay}`}
                 aria-label="Next day"
                 className="grid size-11 place-items-center rounded-full text-foreground transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
               >
@@ -167,7 +172,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
           </div>
         </div>
 
-        <ReceiptSearch query="" day={day} />
+        <ReceiptSearch query="" day={dayInAddress} />
 
         <Unfinished userId={userId} timezone={store.timezone} />
 
@@ -175,20 +180,16 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
           <section aria-label="Sales by hour" className="grid gap-2">
             <div
               role="img"
-              aria-label={`Sales by hour from ${summary.byHour[0].label} to ${summary.byHour[summary.byHour.length - 1].label}`}
-              className="grid items-end gap-2.5"
+              aria-label={`Sales by hour: ${summary.byHour.filter(({ total }) => total > 0).map(({ name, total }) => `${name} ${toPesos(total)}`).join(", ")}`}
+              className={`grid items-end ${summary.byHour.length > 8 ? "gap-1" : "gap-2.5"}`}
               style={{ gridTemplateColumns: `repeat(${summary.byHour.length}, minmax(0, 1fr))` }}
             >
               {summary.byHour.map((bar) => (
-                <div key={bar.hour} className="grid justify-items-center gap-1.5">
+                <div key={bar.hour} title={`${bar.name}: ${toPesos(bar.total)}`} className="grid grid-cols-[minmax(0,1fr)] justify-items-center gap-1.5">
                   <div className="flex h-24 w-full max-w-11 items-end">
-                    <div
-                      className="w-full rounded-lg bg-bar"
-                      style={{ height: `${bar.heightPct}%` }}
-                      title={`${bar.label}: ${toPesos(bar.total)}`}
-                    />
+                    <div className="w-full rounded-lg bg-bar" style={{ height: `${bar.heightPct}%` }} />
                   </div>
-                  <span className="text-xs text-muted-foreground tabular-nums">{bar.label}</span>
+                  <span className="h-4 text-xs whitespace-nowrap text-muted-foreground tabular-nums">{bar.label}</span>
                 </div>
               ))}
             </div>
@@ -208,7 +209,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
                   <div key={dup.id} className="grid gap-3 rounded-xl bg-muted p-4 md:grid-cols-2">
                     <Link
                       href={`/scan/${dup.id}`}
-                      className="grid gap-1 rounded-lg bg-background p-3.5 transition-colors duration-[140ms] hover:bg-background/80 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                      className="grid min-w-0 content-start gap-1 rounded-lg bg-background p-3.5 wrap-anywhere transition-colors duration-[140ms] hover:bg-background/80 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
                     >
                       <span className="text-xs text-destructive">Used twice</span>
                       <span className="font-medium tabular-nums">
@@ -224,9 +225,9 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
                     {first ? (
                       <Link
                         href={`/scan/${first.id}`}
-                        className="grid gap-1 rounded-lg bg-background p-3.5 transition-colors duration-[140ms] hover:bg-background/80 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+                        className="grid min-w-0 content-start gap-1 rounded-lg bg-background p-3.5 wrap-anywhere transition-colors duration-[140ms] hover:bg-background/80 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
                       >
-                        <span className="text-xs text-muted-foreground">First entry</span>
+                        <span className="text-xs text-muted-foreground">{first.status === "removed" ? "First entry, removed" : "First entry"}</span>
                         <span className="font-medium tabular-nums">
                           {first.provider ? paidWith(first.provider, first.provider_name) : "Receipt"}{" "}
                           {first.amount_centavos ? toPesos(first.amount_centavos) : ""}
@@ -266,7 +267,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
                     return (
                       <div key={prov.label} className="grid gap-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span>{prov.label}</span>
+                          <span className="min-w-0 wrap-anywhere">{prov.label}</span>
                           <span className="tabular-nums">{toPesos(prov.total)}</span>
                         </div>
                         {owner && (
@@ -350,7 +351,7 @@ function ReceiptRow({
       >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{providerLabel}</span>
+            <span className="font-medium wrap-anywhere">{providerLabel}</span>
             {payment.status === "duplicate" && <span className="text-xs text-destructive">Used twice</span>}
             {payment.status === "removed" && <span className="text-xs text-muted-foreground">Removed</span>}
             {labels.edited && <span className="text-xs text-muted-foreground">Edited</span>}
