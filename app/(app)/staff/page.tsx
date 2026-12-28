@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Staff | Payledge" };
 
 async function Staff() {
-  const { role } = await requireMember();
+  const { role, store } = await requireMember();
   if (role !== "owner") redirect("/");
   const { data: cashiers, error } = await (await createClient()).rpc("list_cashiers");
   if (error) throw new Error(`Could not read the cashiers: ${error.code}`);
@@ -47,15 +47,21 @@ async function Staff() {
         </section>
         <section className="grid gap-4 rounded-xl bg-muted p-5">
           <h2 className="text-lg font-medium tracking-tight">Invite a cashier</h2>
-          <AuthForm
-            action={inviteCashier}
-            button="Send invite"
-            busy="Sending invite"
-            names={[
-              { name: "name", label: "Name", autoComplete: "off" },
-              { name: "email", label: "Email", autoComplete: "off", type: "email" },
-            ]}
-          />
+          {store.demo ? (
+            <p className="text-muted-foreground">
+              In your own store, you type a name and an email here. The cashier gets a mail, and signs in on their own phone.
+            </p>
+          ) : (
+            <AuthForm
+              action={inviteCashier}
+              button="Send invite"
+              busy="Sending invite"
+              names={[
+                { name: "name", label: "Name", autoComplete: "off" },
+                { name: "email", label: "Email", autoComplete: "off", type: "email" },
+              ]}
+            />
+          )}
         </section>
       </div>
     </>

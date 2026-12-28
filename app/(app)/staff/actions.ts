@@ -13,6 +13,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export async function inviteCashier(_: FormState, form: FormData): Promise<FormState> {
   const { role, store } = await requireMember();
   if (role !== "owner") redirect("/");
+  // Or a visitor could send mail to anyone, and let them into a store that is deleted after a day.
+  if (store.demo) return { error: "You can't invite people in the demo." };
 
   const name = String(form.get("name") ?? "").trim();
   const email = String(form.get("email") ?? "").trim();

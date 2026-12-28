@@ -16,6 +16,8 @@ export async function POST(_: Request, { params }: RouteContext<"/api/receipts/[
   if (!user) return refuse(401, "signed_out");
   const member = await readMember(await createClient(), user.id);
   if (!member) return refuse(403, "no_store");
+  // The demo takes no photos and never asks the AI.
+  if (member.store.demo) return refuse(403, "demo");
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) return refuse(404, "not_found");
 

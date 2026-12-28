@@ -65,14 +65,14 @@ isOneToOne: false
                   ]
                 },"stores": {
                   Row: {
-                    "ai_day": string | null,"ai_reads": number,"created_at": string,"id": string,"name": string,"timezone": string
+                    "ai_day": string | null,"ai_reads": number,"created_at": string,"demo": boolean,"id": string,"name": string,"timezone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ai_day"?: string | null,"ai_reads"?: number,"created_at"?: string,"id"?: string,"name": string,"timezone"?: string
+                    "ai_day"?: string | null,"ai_reads"?: number,"created_at"?: string,"demo"?: boolean,"id"?: string,"name": string,"timezone"?: string
                   }
                   Update: {
-                    "ai_day"?: string | null,"ai_reads"?: number,"created_at"?: string,"id"?: string,"name"?: string,"timezone"?: string
+                    "ai_day"?: string | null,"ai_reads"?: number,"created_at"?: string,"demo"?: boolean,"id"?: string,"name"?: string,"timezone"?: string
                   }
                   Relationships: [
                     
@@ -85,6 +85,9 @@ isOneToOne: false
           Functions: {
             "am_i_turned_off":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"clear_old_demos":
+{ Args: Record<PropertyKey, never>; Returns: number
                            },
 "confirm_payment":
 { Args: { "new_amount": number,"new_provider": Database["public"]['Enums']["provider"],"new_provider_name": string,"new_reference": string,"payment_id": string }; Returns: Database["public"]['Enums']["pay_status"]
@@ -111,8 +114,14 @@ isOneToOne: false
 "save_extraction":
 { Args: { "model": string,"new_reading": Json,"payment_id": string }; Returns: Json
                            },
+"scan_demo_receipt":
+{ Args: { "member_id": string,"new_reading": Json,"payment_id": string,"photo_path": string }; Returns: undefined
+                           },
 "set_arrived":
 { Args: { "arrived": boolean,"payment_id": string }; Returns: undefined
+                           },
+"start_demo":
+{ Args: { "people": Json,"receipts": Json,"store_name": string }; Returns: string
                            },
 "start_receipt":
 { Args: { "member_id": string,"payment_id": string,"photo_path": string }; Returns: {

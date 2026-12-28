@@ -1,6 +1,7 @@
 import { Camera, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { DemoNote } from "@/components/demo-note";
 import { KeepFresh } from "@/components/keep-fresh";
 import { OwnerNav } from "@/components/owner-nav";
 import { ReceiptSearch } from "@/components/receipt-search";
@@ -136,7 +137,8 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   return (
     <>
       <KeepFresh />
-        {owner && <OwnerNav current="/" />}
+      {owner && <OwnerNav current="/" />}
+      {store.demo && <DemoNote />}
       <div className="mb-6 grid gap-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="grid gap-1">

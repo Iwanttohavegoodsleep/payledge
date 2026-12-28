@@ -65,6 +65,8 @@ Saved / Already used  <-------------------------------------
 | `setArrived`, `removePayment` | owner | tick a payment as arrived, remove a wrong entry |
 | `createStore` | someone without a store | make a store |
 | `inviteCashier` | owner | add a cashier |
+| `tryDemo` | anyone who is signed out, or in a demo | make a demo store and sign in to it |
+| `scanSample` | a visitor in the demo | scan a made-up receipt |
 
 ## Database
 
@@ -85,7 +87,8 @@ create table stores (
   timezone text not null default 'Asia/Manila',
   created_at timestamptz not null default now(),
   ai_day date,                                        -- last day the AI was used, in the store's time zone
-  ai_reads integer not null default 0                 -- photos the AI was asked to read on that day
+  ai_reads integer not null default 0,                -- photos the AI was asked to read on that day
+  demo boolean not null default false                 -- made for a visitor, deleted after a day
 );
 
 create table store_members (            -- user_id as key: one store per person
@@ -159,7 +162,7 @@ create policy read_payments on payments for select to authenticated using (
 A cashier can call Supabase directly from the browser, so status changes go only through database functions that check the caller. Each sets an empty `search_path`, and execute rights are removed from everyone else:
 
 - Signed-in users: `create_store`, `am_i_turned_off`, `list_cashiers` (owners only), `first_use`, `confirm_payment`, `discard_draft`, `set_arrived`, `remove_payment`
-- Server only (secret key): `start_receipt`, `save_extraction`. A cashier can't forge an AI reading. The secret key can read `payments` but not write to it, so app code can't skip the functions.
+- Server only (secret key): `start_receipt`, `save_extraction`, and for the demo `start_demo`, `scan_demo_receipt`, `clear_old_demos`. A cashier can't forge an AI reading. The secret key can read `payments` but not write to it, so app code can't skip the functions.
 - `inviteCashier` also uses the secret key, because creating a login needs it. It checks first that the caller is an active owner, and takes the store from the owner's own row.
 
 The secret key lives in one file, `lib/supabase/admin.ts`, marked `server-only`. Roles come from `store_members`, never from user metadata, which users can edit.
@@ -200,7 +203,11 @@ Known limit: two different banks, or two "other" wallets, that show the same ref
 
 ## Demo
 
-"Try the demo" opens a store with made-up receipts, without an account. Visitors scan made-up receipts with stored answers. They can't upload a photo, so nobody's real receipt ends up there and a visit costs nothing. The data goes back to the start, so one visitor can't spoil it for the next.
+"Try the demo" opens a store with made-up receipts, without an account. Visitors scan made-up receipts with stored answers. They can't upload a photo, so nobody's real receipt ends up there and a visit costs nothing.
+
+Each visitor gets a demo store of their own (`stores.demo`), with three logins that nobody knows the password of. So one visitor can't spoil it for another, also at the same moment. "Start over" makes a new one. The next start deletes demo stores and logins that are older than a day. More than 100 starts in an hour are refused, and a demo store holds at most 200 receipts.
+
+The receipts and their stored answers are in `lib/demo.ts`. Their pictures come with the app, so nothing is saved in storage: `image_path` is `demo/<payment id>/<picture>.jpg`.
 
 ## Services
 
