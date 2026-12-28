@@ -53,7 +53,7 @@ Saved / Already used  <-------------------------------------
 ```
 
 - **The photo is saved before the AI runs**, so an AI failure never loses it. The cashier can retry or type the values.
-- **The phone makes the payment id.** Sending the same photo twice after a bad connection reuses the same row.
+- **The phone makes the payment id.** Sending the same photo twice after a bad connection reuses the same row and photo. If the AI had not finished, it reads the saved photo again.
 - Upload uses a route handler, because Server Actions limit bodies to 1 MB by default. Shrunk photos are about 300 KB; the server rejects anything above 4 MB.
 - People see photos through signed URLs that expire after 5 minutes.
 
@@ -83,7 +83,9 @@ create table stores (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(trim(name)) between 1 and 80 and name ~ '\S'),
   timezone text not null default 'Asia/Manila',
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  ai_day date,                                        -- last day the AI was used, in the store's time zone
+  ai_reads integer not null default 0                 -- photos the AI was asked to read on that day
 );
 
 create table store_members (            -- user_id as key: one store per person
@@ -108,7 +110,7 @@ create table payments (
     (nullif(upper(regexp_replace(reference_number,'[^A-Za-z0-9]','','g')),'')) stored,
   paid_at timestamptz,                                -- printed on the receipt
   captured_at timestamptz not null default now(),
-  image_path text,
+  image_path text unique,
   ai_result jsonb,                                    -- original reading, never edited
   ai_model text,
   duplicate_of uuid,                                  -- first entry with this reference
@@ -157,7 +159,7 @@ create policy read_payments on payments for select to authenticated using (
 A cashier can call Supabase directly from the browser, so status changes go only through database functions that check the caller. Each sets an empty `search_path`, and execute rights are removed from everyone else:
 
 - Signed-in users: `create_store`, `am_i_turned_off`, `list_cashiers` (owners only), `confirm_payment`, `discard_draft`, `set_arrived`, `remove_payment`
-- Server only (secret key): `start_receipt`, `save_extraction`. A cashier can't forge an AI reading.
+- Server only (secret key): `start_receipt`, `save_extraction`. A cashier can't forge an AI reading. The secret key can read `payments` but not write to it, so app code can't skip the functions.
 - `inviteCashier` also uses the secret key, because creating a login needs it. It checks first that the caller is an active owner, and takes the store from the owner's own row.
 
 The secret key lives in one file, `lib/supabase/admin.ts`, marked `server-only`. Roles come from `store_members`, never from user metadata, which users can edit.
@@ -180,6 +182,7 @@ Known limit: two different banks, or two "other" wallets, that show the same ref
 | Blurry, glare | AI returns `null` for what it can't read and a reason. The screen asks for a retake; typing by hand is allowed and marked. |
 | Not a receipt | `is_receipt: false`, so nothing is prefilled |
 | Bad AI JSON, timeout, limit reached | One automatic retry for bad JSON, 20 s timeout, then manual entry. Clear message each time. |
+| Store reaches 200 AI readings in a day | The photo and draft are still saved, and the cashier types the values. Every try counts. |
 | Text in the photo that instructs the AI | Output is only typed fields, and a person confirms them |
 | Two phones, same receipt, same second | The unique index lets one through; the other becomes `duplicate` |
 | Double tap, bad connection | Same payment id, so one row |
