@@ -25,7 +25,7 @@ Without a Gemini key, put `GEMINI_STAND_IN=good` in the shell before `npm run ve
 7. Choose a photo again and press **Use this photo**. "Same as the photo?" opens, with the photo and three values: **Amount in pesos**, **Reference number** and **Paid with**.
 8. Press **Zoom in**, move the photo around, and press **Zoom out**.
 9. Change the amount to `1,480.50`. The button says **Save ₱1,480.50**. Press it. "Receipt saved" shows. Reload: ₱1,480.50 is still there.
-10. Press **Scan another**, use any photo, and save it with the same reference number, written with other spaces or dashes. "Already used" shows, and **See the first one** opens the first receipt.
+10. A receipt that was already used: see [duplicates.md](duplicates.md).
 11. Press **Scan another**, use any photo, and choose **Bank** or **Other wallet**. An empty field for the name appears, and it must be filled in.
 
 To check the small file on a computer, open the photo's address (`blob:...`, on the image) in a new tab and save it. It is a JPEG of at most 1600 px on the long side, with its small text still readable and no place in its properties.

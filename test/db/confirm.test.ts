@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { before, test } from "node:test";
 import type { Database, Json } from "@/lib/database.types";
 import { photoPath } from "@/lib/receipts";
+import { remove } from "./helpers/sql";
 import { admin, makePerson, makeStore, makeTwoStores, visitor } from "./helpers/stores";
 
 type Store = Awaited<ReturnType<typeof makeStore>>;
@@ -69,14 +70,18 @@ test("the same reference becomes a duplicate of the first, also with other space
   assert.equal((await confirm(b.cashier, await draft(b, b.cashier), { new_reference: "AB12345678" })).data, "saved");
 });
 
-test("ten people saving the same reference at once give one saved entry and nine duplicates", async () => {
+test("50 saves of the same reference at once give one saved entry, 49 duplicates and no failed request", async () => {
   const new_reference = newReference();
-  const ids = await Promise.all(Array.from({ length: 10 }, (_, i) => draft(a, i % 2 ? a.cashier : a.owner)));
+  const ids = await Promise.all(Array.from({ length: 50 }, (_, i) => draft(a, i % 2 ? a.cashier : a.owner)));
   const results = await Promise.all(ids.map((id, i) => confirm(i % 2 ? a.cashier : a.owner, id, { new_reference })));
   assert.deepEqual(results.map(({ error }) => error).filter(Boolean), []);
   const first = ids[results.findIndex(({ data }) => data === "saved")];
-  assert.equal(results.filter(({ data }) => data === "duplicate").length, 9);
-  for (const id of ids) if (id !== first) assert.equal((await rowOf(id)).duplicate_of, first);
+  assert.equal((await rowOf(first)).status, "saved");
+  assert.equal(results.filter(({ data }) => data === "duplicate").length, 49);
+  for (const id of ids.filter((id) => id !== first)) {
+    const { status, duplicate_of } = await rowOf(id);
+    assert.deepEqual([status, duplicate_of], ["duplicate", first]);
+  }
 });
 
 test("a double tap saves once, and later tries change nothing", async () => {
@@ -99,6 +104,7 @@ test("nobody can save the draft of someone else", async () => {
     [a.owner, id], [b.owner, id], [b.cashier, id], [await makePerson(), id], [{ client: visitor() }, id],
     [removed.cashier, own], [a.cashier, randomUUID()],
   ] as const) assert.equal((await confirm(person, payment)).error?.code, "42501");
+  assert.equal((await confirm(a.cashier, await draft(a, a.owner))).error?.code, "42501");
   assert.deepEqual(await rowOf(id), before);
   assert.equal((await rowOf(own)).status, "draft");
   // Not even the server can save for someone.
@@ -142,4 +148,68 @@ test("a strange receipt time is left out, and does not stop the saving", async (
     assert.equal((await confirm(a.cashier, id)).data, "saved", JSON.stringify(paid_at));
     assert.equal((await rowOf(id)).paid_at, null);
   }
+});
+
+async function firstUse({ client }: Pick<Person, "client">, payment_id: string) {
+  const { data, error } = await client.rpc("first_use", { payment_id });
+  assert.equal(error, null);
+  return data;
+}
+
+test("a draft shows the time and name of the first use in its own store, and nothing of another store", async () => {
+  const store = await makeStore();
+  const { owner, cashier } = store;
+  const reference = newReference();
+  const read = (reference_number: string | null, provider: string | null = "gcash") =>
+    draft(store, cashier, { provider, reference_number });
+  const again = await read(reference);
+  assert.deepEqual(await firstUse(cashier, again), []);
+
+  const first = await draft(store, owner);
+  assert.equal((await confirm(owner, first, { new_reference: reference })).data, "saved");
+  const found = [{ used_at: (await rowOf(first)).captured_at, used_by: "Owner" }];
+  // The cashier can't read this payment of the owner.
+  assert.deepEqual((await cashier.client.from("payments").select("id").eq("id", first)).data, []);
+  for (const written of [reference, reference.toLowerCase(), ` ${reference.replaceAll("-", " ")} `]) {
+    assert.deepEqual(await firstUse(cashier, await read(written)), found);
+  }
+  assert.deepEqual(await firstUse(owner, again), found);
+  for (const id of [
+    await read(reference, "maya"), await read(reference, null), await read(newReference()), await read(" - "), await read(null),
+    await draft(store, cashier), first, randomUUID(),
+  ]) assert.deepEqual(await firstUse(cashier, id), []);
+
+  // Only for a payment that the person may read.
+  assert.deepEqual(await firstUse(cashier, await draft(store, owner, { provider: "gcash", reference_number: reference })), []);
+  for (const person of [b.owner, b.cashier, await makePerson()]) assert.deepEqual(await firstUse(person, again), []);
+  for (const client of [visitor(), admin]) {
+    assert.equal((await client.rpc("first_use", { payment_id: again })).error?.code, "42501");
+  }
+  const elsewhere = await draft(b, b.cashier, { provider: "gcash", reference_number: reference });
+  assert.deepEqual(await firstUse(b.cashier, elsewhere), []);
+  assert.equal((await confirm(b.cashier, elsewhere, { new_reference: reference })).data, "saved");
+
+  assert.equal((await admin.from("store_members").update({ active: false }).eq("user_id", cashier.id)).error, null);
+  assert.deepEqual(await firstUse(cashier, again), []);
+});
+
+test("a duplicate keeps the time and name of the one it repeats, also when that one is removed and another is saved", async () => {
+  const store = await makeStore();
+  const { owner, cashier } = store;
+  const new_reference = newReference();
+  const first = await draft(store, cashier);
+  assert.equal((await confirm(cashier, first, { new_reference })).data, "saved");
+  // Someone who left the store is still the one who saved it.
+  assert.equal((await admin.from("store_members").update({ active: false }).eq("user_id", cashier.id)).error, null);
+  const again = await draft(store, owner, { provider: "gcash", reference_number: new_reference });
+  const found = [{ used_at: (await rowOf(first)).captured_at, used_by: "Cashier" }];
+  assert.deepEqual(await firstUse(owner, again), found);
+  assert.equal((await confirm(owner, again, { new_reference })).data, "duplicate");
+  assert.deepEqual(await firstUse(owner, again), found);
+
+  remove(first, owner.id);
+  const next = await draft(store, owner, { provider: "gcash", reference_number: new_reference });
+  assert.deepEqual(await firstUse(owner, next), []);
+  assert.equal((await confirm(owner, next, { new_reference })).data, "saved");
+  assert.deepEqual(await firstUse(owner, again), found);
 });
