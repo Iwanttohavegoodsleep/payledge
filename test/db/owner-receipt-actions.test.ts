@@ -149,8 +149,8 @@ test("receipts that are saved or removed while the pages load break nothing, and
       select ${id}, '${store.id}', '${store.owner.id}', 'saved', 'gcash', 100, gen_random_uuid()::text, '${at}'`;
   assert.equal(sql(`${add("gen_random_uuid()")} from generate_series(1, 1001)`), "");
   for (const change of [
-    // Before the first id of all.
-    add("'00000000-0000-4000-8000-000000000001'"),
+    // Before all other ids. The end is random, so the test also works a second time on the same database.
+    add(`'00000000-0000-4000-8000-${randomUUID().slice(-12)}'`),
     `delete from public.payments where store_id = '${store.id}' and id in
       (select id from public.payments where store_id = '${store.id}' order by id desc limit 5)`,
   ]) {
