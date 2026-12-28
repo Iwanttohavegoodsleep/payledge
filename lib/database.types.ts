@@ -93,7 +93,7 @@ isOneToOne: false
 { Args: { "owner_name": string,"store_name": string }; Returns: string
                            },
 "first_use":
-{ Args: { "used_provider": Database["public"]['Enums']["provider"],"used_reference": string }; Returns: {
+{ Args: { "payment_id": string }; Returns: {
               "used_at": string,"used_by": string
             }[]
                            },

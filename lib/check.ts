@@ -12,7 +12,7 @@ export const paidWith = (provider: Provider, name: string | null) => name ?? pro
 /** Whether two receipts count as one, by the same rule as the database: letters and numbers only, and the same provider. */
 export function sameUse(a: { provider: string; reference: string }, b: typeof a) {
   const key = (text: string) => text.replace(/[^a-z0-9]/gi, "").toUpperCase();
-  return a.provider === b.provider && key(a.reference) === key(b.reference);
+  return a.provider === b.provider && key(a.reference) !== "" && key(a.reference) === key(b.reference);
 }
 
 export type CheckState = { error?: string; field?: "amount" | "reference" | "provider" | "name" };

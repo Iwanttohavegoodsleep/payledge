@@ -174,7 +174,7 @@ lock the row; did the caller make it?
   store + provider has the reference saved --> duplicate, link to the first one
 ```
 
-`first_use` gives the time and the name of the first entry, so the check screen can warn before anything is saved. The time is when its photo was taken.
+`first_use` takes a payment the caller may read, and gives the time and the name of the first entry, so the check screen can warn before anything is saved. The time is when its photo was taken.
 
 Known limit: two different banks, or two "other" wallets, that show the same reference count as a duplicate. The app name isn't part of the check, because the AI may write one bank's name in two ways, and a reused receipt would then pass.
 

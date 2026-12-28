@@ -58,18 +58,22 @@ test("the same receipt again is already used, and leads to the first one", async
 
   // The warning is there before anything is saved.
   await scan(page);
-  const warning = page.getByText(/^Already saved at \d+:\d\d [AP]M by Ana$/);
+  const warning = page.getByText(/^Already saved (on \w+ \d+ )?at \d+:\d\d [AP]M by Ana$/);
   await expect(warning).toBeInViewport();
   // It goes away while the number is another one.
   await field(page, "Reference number").fill("9018-44210094");
   await expect(warning).toHaveCount(0);
   await field(page, "Reference number").fill("9018-44210093");
   await expect(warning).toBeVisible();
+  await field(page, "Paid with").selectOption("maya");
+  await expect(warning).toHaveCount(0);
+  await field(page, "Paid with").selectOption("gcash");
+  await expect(warning).toBeVisible();
   await page.getByRole("button", { name: "Save ₱480.00" }).click();
   await expect(heading(page, "Already used")).toBeFocused();
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(heading(page, "Already used")).toBeInViewport();
-  await expect(page.getByText(/^Already saved at \d+:\d\d [AP]M by Ana, so this one is not counted\./)).toBeVisible();
+  await expect(page.getByText(/^Already saved (on \w+ \d+ )?at \d+:\d\d [AP]M by Ana, so this one is not counted\./)).toBeVisible();
   await noSidewaysScroll(page);
   await page.getByRole("link", { name: "See the first one" }).click();
   await expect(page).toHaveURL(first);

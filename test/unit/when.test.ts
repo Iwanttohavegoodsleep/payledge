@@ -19,5 +19,7 @@ test("two uses are the same when only spaces, dashes or capitals differ", () => 
   const first = { provider: "gcash", reference: "AB12 34" };
   for (const reference of ["AB12 34", "ab-1234", " AB1234 "]) assert.ok(sameUse(first, { provider: "gcash", reference }));
   assert.ok(!sameUse(first, { provider: "gcash", reference: "AB1235" }));
+  // Without a letter or number there is nothing to compare.
+  assert.ok(!sameUse({ provider: "gcash", reference: "-" }, { provider: "gcash", reference: " " }));
   assert.ok(!sameUse(first, { provider: "maya", reference: "AB1234" }));
 });

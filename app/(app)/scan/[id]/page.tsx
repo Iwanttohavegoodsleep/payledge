@@ -10,7 +10,7 @@ import { ResultHeading } from "@/components/result-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { ZoomPhoto } from "@/components/zoom-photo";
 import { requireMember } from "@/lib/auth/member";
-import { needsName, paidWith, type Provider } from "@/lib/check";
+import { needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
 import { photoLink } from "@/lib/receipts";
@@ -34,13 +34,12 @@ async function readPayment(id: string) {
   return { ...data, first, photo: data.image_path && (await photoLink(supabase, data.image_path)) };
 }
 
-/** When and by whom this reference was saved first, such as "at 2:14 PM by Ana". */
-async function readFirstUse(provider: Provider, reference: string, timezone: string) {
+/** When and by whom the receipt was used first, such as "at 2:14 PM by Ana". */
+async function readFirstUse(id: string, timezone: string) {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .rpc("first_use", { used_provider: provider, used_reference: reference })
-    .maybeSingle();
-  if (error) throw new Error(`Could not look for the first use: ${error.code}`);
+  const { data, error } = await supabase.rpc("first_use", { payment_id: id }).maybeSingle();
+  // The page works without it, and saving still finds a duplicate.
+  if (error) console.error("Could not look for the first use:", error.code);
   return data ? `${when(new Date(data.used_at), timezone)} by ${data.used_by}` : undefined;
 }
 
@@ -56,10 +55,7 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
     const complete =
       reading?.amount_centavos && reading.reference_number && reading.provider && (name || !needsName(reading.provider));
     const mine = payment.created_by === userId;
-    const used =
-      mine && reading?.provider && reading.reference_number
-        ? await readFirstUse(reading.provider, reading.reference_number, store.timezone)
-        : undefined;
+    const used = mine ? await readFirstUse(id, store.timezone) : undefined;
     return (
       <Screen photo={payment.photo}>
         <div className="grid gap-1.5">
@@ -104,8 +100,7 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const used =
-    status === "duplicate" && provider && reference ? await readFirstUse(provider, reference, store.timezone) : undefined;
+  const used = status === "duplicate" ? await readFirstUse(id, store.timezone) : undefined;
   const paper = provider && amount && reference && (
     <ReceiptPaper paidWith={paidWith(provider, payment.provider_name)} amount={toPesos(amount)} reference={reference} />
   );

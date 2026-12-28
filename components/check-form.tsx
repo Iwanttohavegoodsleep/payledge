@@ -61,13 +61,18 @@ function Form({ action, start, used }: Props) {
   return (
     <form onSubmit={send} noValidate className="grid gap-4">
       {/* Goes away when the person fixes a digit that the AI misread. Saving checks the new number. */}
-      {used && sameUse(start, values) && (
-        <div role="status" className="grid gap-1.5">
-          <p className="font-medium text-destructive wrap-anywhere">Already saved {used}</p>
-          <p className="text-muted-foreground">
-            Ask the customer for the new payment before handing over the items. If the reference number below is not the one in
-            the photo, fix it.
-          </p>
+      {used && (
+        // The box stays, because screen readers only tell what changes inside it. Empty, it takes no room.
+        <div role="status" className="grid gap-1.5 empty:-mb-4">
+          {sameUse(start, values) && (
+            <>
+              <p className="font-medium text-destructive wrap-anywhere">Already saved {used}</p>
+              <p className="text-muted-foreground">
+                Ask the customer for the new payment before handing over the items. If the reference number below is not the one
+                in the photo, fix it.
+              </p>
+            </>
+          )}
         </div>
       )}
       <div className="grid gap-1.5">
