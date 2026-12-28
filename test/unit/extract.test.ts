@@ -154,31 +154,49 @@ test("is_receipt false clears all payment fields so nothing is prefilled", async
   });
 });
 
-test("rejects odd and invalid field values", async () => {
-  const base = {
+test("one bad field becomes null, and the good ones are kept", async () => {
+  const good = {
     is_receipt: true,
     amount_centavos: 7000,
     reference_number: "REF-12345",
     provider: "maya",
     provider_name: "Maya",
     paid_at: "2026-12-27T14:35:00",
-    unreadable_reasons: [],
+    unreadable_reasons: ["Glare"],
   };
-
-  const invalidCases = [
-    { ...base, amount_centavos: 0 },
-    { ...base, amount_centavos: -500 },
-    { ...base, amount_centavos: 70.5 },
-    { ...base, reference_number: "   " },
-    { ...base, reference_number: "A".repeat(121) },
-    { ...base, provider: "cash" },
-    { ...base, paid_at: "2026-02-30T10:00:00" },
-    { ...base, paid_at: "yesterday at 2pm" },
+  const bad: [keyof typeof good, unknown][] = [
+    ["amount_centavos", 0],
+    ["amount_centavos", -500],
+    ["amount_centavos", 70.5],
+    ["amount_centavos", "7000"],
+    ["reference_number", "   "],
+    ["reference_number", "A".repeat(121)],
+    ["provider", "cash"],
+    ["provider_name", "A".repeat(81)],
+    ["paid_at", "2026-12-27"],
+    ["paid_at", "2026-02-30T10:00:00"],
+    ["paid_at", "yesterday at 2pm"],
+    ["unreadable_reasons", ["A".repeat(161)]],
   ];
 
-  for (const payload of invalidCases) {
+  for (const [field, value] of bad) {
+    let calls = 0;
+    const caller = async () => {
+      calls += 1;
+      return JSON.stringify({ ...good, [field]: value });
+    };
+    const { extraction } = await extractReceipt(SAMPLE_IMAGE, { caller });
+    const empty = field === "unreadable_reasons" ? [] : null;
+    assert.deepEqual(extraction, { ...good, [field]: empty }, `${field}: ${value}`);
+    assert.equal(calls, 1);
+  }
+});
+
+test("an answer that doesn't say whether it is a receipt is refused", async () => {
+  for (const is_receipt of [undefined, null, "yes"]) {
+    const caller = async () => JSON.stringify({ is_receipt, amount_centavos: 7000 });
     await assert.rejects(
-      () => extractReceipt(SAMPLE_IMAGE, { caller: async () => JSON.stringify(payload) }),
+      () => extractReceipt(SAMPLE_IMAGE, { caller }),
       (err: unknown) => err instanceof ExtractError && err.code === "bad_json",
     );
   }

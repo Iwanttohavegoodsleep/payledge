@@ -56,6 +56,18 @@ export const receiptExtractionSchema = z.strictObject({
   unreadable_reasons: z.array(z.string().trim().min(1).max(160)).max(10),
 });
 
+// One bad field, such as a date without a time, must not cost the cashier the fields that were read well.
+// Unknown extra fields still refuse the whole answer.
+const { shape } = receiptExtractionSchema;
+const answerSchema = receiptExtractionSchema.extend({
+  amount_centavos: shape.amount_centavos.catch(null),
+  reference_number: shape.reference_number.catch(null),
+  provider: shape.provider.catch(null),
+  provider_name: shape.provider_name.catch(null),
+  paid_at: shape.paid_at.catch(null),
+  unreadable_reasons: shape.unreadable_reasons.catch([]),
+});
+
 export type ReceiptProvider = z.infer<typeof receiptProviderSchema>;
 export type ReceiptExtraction = z.infer<typeof receiptExtractionSchema>;
 
@@ -141,7 +153,7 @@ function parseExtraction(rawText: string): ReceiptExtraction | null {
     return null;
   }
 
-  const checked = receiptExtractionSchema.safeParse(parsed);
+  const checked = answerSchema.safeParse(parsed);
   if (!checked.success) return null;
 
   const data = checked.data;
