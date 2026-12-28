@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { before, test } from "node:test";
 import { createGeminiStandIn, type ReceiptModelCaller } from "@/lib/gemini-stand-in";
@@ -38,6 +39,15 @@ async function storedPhoto(path: string) {
   assert.equal(error, null);
   return Buffer.from(await data!.arrayBuffer());
 }
+
+/** Changes payments as Postgres itself, because no client may. Gives the error, or "" when it worked. */
+function sql(query: string) {
+  const command = ["exec", "supabase_db_payledge", "psql", "-U", "postgres", "-qAt", "-v", "ON_ERROR_STOP=1", "-c", query];
+  const result = spawnSync("docker", command, { encoding: "utf8" });
+  return result.status === 0 ? "" : result.stderr || "psql failed";
+}
+const remove = (id: string, by: string) =>
+  assert.equal(sql(`update public.payments set status = 'removed', removed_at = now(), removed_by = '${by}' where id = '${id}'`), "");
 
 /** Answers like the good stand-in, and remembers each photo it was given. */
 function spy() {
@@ -129,6 +139,8 @@ test("a payment id of someone else is refused, and shows nothing of it", async (
     assert.equal((await send(store, person, { caller }, id, "mine now")).outcome, null);
   }
   assert.equal(seen.length, 0);
+  // The refused photo is not left behind.
+  assert.ok(!(await storedPhotos(b.id)).includes(`${id}.jpg`));
   assert.deepEqual(await rowOf(id), before);
   assert.deepEqual(await storedPhoto(path), photoOf(id));
 });
@@ -138,6 +150,7 @@ test("a removed cashier, or someone without a store, gets no draft", async () =>
   assert.equal((await admin.from("store_members").update({ active: false }).eq("user_id", store.cashier.id)).error, null);
   for (const person of [store.cashier, await makePerson()]) assert.equal((await send(store, person)).outcome, null);
   assert.deepEqual((await admin.from("payments").select("id").eq("store_id", store.id)).data, []);
+  assert.deepEqual(await storedPhotos(store.id), []);
 });
 
 test("a store gets 200 readings a day, and drafts are still saved after that", async () => {
@@ -158,6 +171,53 @@ test("a store gets 200 readings a day, and drafts are still saved after that", a
   await setReads(store.id, "2026-01-01", 200);
   assert.equal((await send(store, store.cashier)).outcome?.problem, null);
   assert.deepEqual(await readsOf(store.id), { ai_day, ai_reads: 1 });
+});
+
+test("the day of the limit follows the store's time zone, and never goes back", async () => {
+  // These two are 25 hours apart, so their dates always differ.
+  for (const timezone of ["Pacific/Kiritimati", "Pacific/Niue"]) {
+    const store = await makeStore();
+    assert.equal((await admin.from("stores").update({ timezone }).eq("id", store.id)).error, null);
+    await send(store, store.cashier);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
+    assert.deepEqual(await readsOf(store.id), { ai_day: today, ai_reads: 1 });
+    await setReads(store.id, "2999-01-01", 50);
+    await send(store, store.cashier);
+    assert.deepEqual(await readsOf(store.id), { ai_day: "2999-01-01", ai_reads: 51 });
+  }
+});
+
+test("a payment that is no longer a draft gets no reading", async () => {
+  const read = await send(a, a.cashier);
+  remove(read.id, a.cashier.id);
+  assert.deepEqual((await send(a, a.cashier, undefined, read.id)).outcome, { reading: null, problem: "not_a_draft" });
+
+  // Discarded while the AI was still reading.
+  const id = randomUUID();
+  const good = createGeminiStandIn("good");
+  const caller: ReceiptModelCaller = (input) => {
+    remove(id, a.cashier.id);
+    return good(input);
+  };
+  assert.deepEqual((await send(a, a.cashier, { caller }, id)).outcome, { reading: null, problem: "not_a_draft" });
+  assert.equal((await rowOf(id)).ai_result, null);
+});
+
+test("a reference can be saved once for each store and provider, until it is removed", async () => {
+  const save = async (store: Store, reference: string, provider = "gcash") => {
+    const { id } = await send(store, store.cashier);
+    const values = `provider = '${provider}', amount_centavos = 7000, reference_number = '${reference}'`;
+    return { id, error: sql(`update public.payments set status = 'saved', ${values} where id = '${id}'`) };
+  };
+  const first = await save(a, "ab 12-34");
+  assert.equal(first.error, "");
+  assert.equal((await rowOf(first.id)).reference_key, "AB1234");
+  assert.match((await save(a, "AB1234")).error, /one_use_per_reference/);
+  assert.equal((await save(a, "AB1234", "maya")).error, "");
+  assert.equal((await save(b, "AB1234")).error, "");
+  assert.match((await save(a, " - ")).error, /check constraint/);
+  remove(first.id, a.owner.id);
+  assert.equal((await save(a, "AB1234")).error, "");
 });
 
 test("a cashier reads their own payments and photos, the owner the whole store, others nothing", async () => {
@@ -231,4 +291,5 @@ test("app code can't write payments either, not even with the secret key", async
   const { id } = await send(a, a.cashier);
   assert.equal((await admin.from("payments").update({ status: "removed" }).eq("id", id)).error?.code, DENIED);
   assert.equal((await admin.from("payments").insert({ id: randomUUID(), store_id: a.id, created_by: a.cashier.id })).error?.code, DENIED);
+  assert.equal((await admin.from("payments").delete().eq("id", id)).error?.code, DENIED);
 });

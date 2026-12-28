@@ -17,7 +17,8 @@ export async function POST(request: Request) {
   const member = await readMember(await createClient(), user.id);
   if (!member) return refuse(403, "no_store");
 
-  // Stops a big file before it is read. The form adds a little around the photo.
+  // Stops a big file early when the browser gives the size, as they all do. The form adds a little around the photo.
+  // Without the size, proxy.ts keeps at most 10 MB, and the real size is checked below.
   if (Number(request.headers.get("content-length")) > maxPhotoBytes + 10_000) return refuse(413, "too_big");
   const form = await request.formData().catch(() => null);
   const id = z.uuid().safeParse(form?.get("id"));

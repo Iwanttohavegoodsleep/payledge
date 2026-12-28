@@ -1,4 +1,4 @@
-const amount = /^(?:₱|PHP)?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/i;
+const amount = /^(?:₱|PHP)?\s*([1-9]\d{0,2}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/i;
 // ₱100 million, the most that lib/extract.ts accepts.
 const most = 10_000_000_000;
 

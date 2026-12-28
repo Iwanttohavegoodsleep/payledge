@@ -67,7 +67,8 @@ alter table public.stores
 
 -- Makes the draft for a photo, or finds it when the phone sends the same payment again.
 -- `may_read` says whether the AI may read the photo now: not if it was read before, and at most 200 times a day for
--- each store. The draft is kept either way, so the cashier can type the values.
+-- each store. The draft is kept either way, so the cashier can type the values. Two sends at the same moment may both
+-- read, and both count. save_extraction keeps one answer.
 create function public.start_receipt(payment_id uuid, member_id uuid, photo_path text)
 returns table (reading jsonb, is_draft boolean, may_read boolean)
 language plpgsql security definer set search_path = ''
@@ -96,9 +97,10 @@ begin
   may_read := false;
   if is_draft and payment.ai_result is null then
     update public.stores s
-    set ai_day = today.day, ai_reads = case when s.ai_day = today.day then s.ai_reads + 1 else 1 end
+    -- A request that began just before midnight must not turn the day back, which would start the count again.
+    set ai_day = greatest(s.ai_day, today.day), ai_reads = case when s.ai_day >= today.day then s.ai_reads + 1 else 1 end
     from (select (now() at time zone z.timezone)::date as day from public.stores z where z.id = member_store) today
-    where s.id = member_store and (s.ai_day is distinct from today.day or s.ai_reads < 200);
+    where s.id = member_store and (s.ai_day is null or s.ai_day < today.day or s.ai_reads < 200);
     may_read := found;
   end if;
   return next;

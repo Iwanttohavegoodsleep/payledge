@@ -23,6 +23,15 @@ test("a cashier sends a photo twice, and gets one draft with the reading", async
   expect(await rows(user)).toEqual([{ id, status: "draft", ai_result: first.body.reading }]);
 });
 
+test("a payment id of someone else is refused", async ({ page, browser }) => {
+  await signInNew(page, (id) => join(id, true));
+  const id = randomUUID();
+  expect((await send(page, id)).status).toBe(200);
+  const other = await (await browser.newContext()).newPage();
+  await signInNew(other, (user) => join(user, true));
+  expect(await send(other, id)).toEqual({ status: 409, body: { problem: "id_taken" } });
+});
+
 test("wrong files and forms are refused, and nothing is saved", async ({ page }) => {
   const user = await signInNew(page, (id) => join(id, true));
   for (const bad of ["%PDF-1.7 renamed", "GIF89a", "<svg/>", ""]) {

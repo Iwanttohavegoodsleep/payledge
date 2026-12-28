@@ -11,7 +11,7 @@ test("typed pesos become whole centavos", () => {
 });
 
 test("anything that is not an amount above zero is refused", () => {
-  for (const text of ["", " ", "₱", "0", "0.00", "-70", "₱-70", "70.505", "70.000", "1,25", "1,2500", "12,50.00", "1.250,00",
+  for (const text of ["", " ", "₱", "0", "0.00", "-70", "₱-70", "70.505", "70.000", "1,25", "1,2500", "0,070", "12,50.00", "1.250,00",
     "70.", ".50", "1e3", "0x10", "NaN", "Infinity", "70 pesos", "$70", "7 0", "100,000,000.01", "9".repeat(400)]) {
     assert.equal(toCentavos(text), null, text);
   }

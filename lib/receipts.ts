@@ -34,11 +34,15 @@ export async function saveReceipt(admin: Client, receipt: Receipt, options?: Ext
   if (upload.error && !sentBefore) throw new Error(`Could not save the photo: ${upload.error.message}`);
 
   const started = await admin.rpc("start_receipt", { payment_id: paymentId, member_id: userId, photo_path: path }).single();
-  if (started.error?.code === "42501") return null;
+  if (started.error?.code === "42501") {
+    // Nobody could see or remove a photo without a payment. After any other error the draft may exist, so keep it then.
+    if (!sentBefore) await photos.remove([path]);
+    return null;
+  }
   if (started.error) throw new Error(`Could not start the receipt: ${started.error.code}`);
-  if (started.data.reading) return { reading: started.data.reading as ReceiptExtraction, problem: null };
-  // Typed by hand and saved, or discarded, before the phone sent it again.
+  // Saved or discarded before the phone sent it again.
   if (!started.data.is_draft) return { reading: null, problem: "not_a_draft" };
+  if (started.data.reading) return { reading: started.data.reading as ReceiptExtraction, problem: null };
   if (!started.data.may_read) return { reading: null, problem: "daily_limit" };
 
   let image = receipt.photo;
@@ -54,7 +58,9 @@ export async function saveReceipt(admin: Client, receipt: Receipt, options?: Ext
     const saved = await admin.rpc("save_extraction", { payment_id: paymentId, new_reading: extraction, model });
     if (saved.error) throw new Error(`Could not save the reading: ${saved.error.code}`);
     // Two requests at once can both read the photo. Both answer with the reading that was kept.
-    return { reading: (saved.data as ReceiptExtraction | null) ?? extraction, problem: null };
+    if (saved.data) return { reading: saved.data as ReceiptExtraction, problem: null };
+    // Saved or discarded while the AI was reading.
+    return { reading: null, problem: "not_a_draft" };
   } catch (error) {
     if (!(error instanceof ExtractError)) throw error;
     return { reading: null, problem: error.code };
@@ -63,6 +69,8 @@ export async function saveReceipt(admin: Client, receipt: Receipt, options?: Ext
 
 /** A link to a photo that works for 5 minutes, or null if this person may not see it. Use the person's own client. */
 export async function photoLink(supabase: Client, path: string) {
-  const { data } = await supabase.storage.from(bucket).createSignedUrl(path, 5 * 60);
-  return data?.signedUrl ?? null;
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 5 * 60);
+  if (!error) return data.signedUrl;
+  if ("statusCode" in error && error.statusCode === "404") return null;
+  throw new Error(`Could not make a photo link: ${error.message}`);
 }
