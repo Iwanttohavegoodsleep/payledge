@@ -10,7 +10,7 @@ import { ResultHeading } from "@/components/result-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { ZoomPhoto } from "@/components/zoom-photo";
 import { requireMember } from "@/lib/auth/member";
-import { paidWith } from "@/lib/check";
+import { needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
 import { photoLink } from "@/lib/receipts";
@@ -40,7 +40,10 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
 
   if (status === "draft") {
     const reading = receiptExtractionSchema.safeParse(payment.ai_result).data;
-    const complete = reading?.amount_centavos && reading.reference_number && reading.provider;
+    // The AI also gives a name for GCash and Maya. Only a bank or another app needs one.
+    const name = (reading?.provider && needsName(reading.provider) && reading.provider_name) || "";
+    const complete =
+      reading?.amount_centavos && reading.reference_number && reading.provider && (name || !needsName(reading.provider));
     return (
       <Screen photo={payment.photo}>
         <div className="grid gap-1.5">
@@ -70,12 +73,15 @@ async function Receipt({ params }: { params: Promise<{ id: string }> }) {
               amount: reading?.amount_centavos ? (reading.amount_centavos / 100).toFixed(2) : "",
               reference: reading?.reference_number ?? "",
               provider: reading?.provider ?? "",
-              name: reading?.provider_name ?? "",
+              name,
             }}
           />
         )}
-        <Link href="/scan" className={buttonVariants({ variant: "secondary", size: "lg" })}>
-          Scan again
+        <Link
+          href={payment.created_by === userId ? "/scan" : "/"}
+          className={buttonVariants({ variant: "secondary", size: "lg" })}
+        >
+          {payment.created_by === userId ? "Scan again" : "Back to my store"}
         </Link>
       </Screen>
     );
@@ -134,7 +140,7 @@ function Screen({ photo, photoLast, children }: { photo: string | null; photoLas
     <div className="grid items-start gap-6 md:grid-cols-2 md:gap-10">
       {photo && (
         <div className={`min-w-0 md:sticky md:top-6 ${photoLast ? "max-md:order-last" : ""}`}>
-          <ZoomPhoto src={photo} />
+          <ZoomPhoto key={String(photoLast)} src={photo} />
         </div>
       )}
       <div className="grid min-w-0 gap-5">{children}</div>

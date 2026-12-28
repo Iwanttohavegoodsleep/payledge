@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { startTransition, useActionState, useId, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useId, useLayoutEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { needsName, providers, type CheckState } from "@/lib/check";
@@ -10,8 +10,14 @@ import { toCentavos, toPesos } from "@/lib/money";
 type Values = { amount: string; reference: string; provider: string; name: string };
 type Props = { action: (state: CheckState, form: FormData) => Promise<CheckState>; start: Values };
 
-/** What the AI read, to compare with the photo and fix. */
-export function CheckForm({ action, start }: Props) {
+/** What the AI read, to compare with the photo and fix. Starts again when the page is left, because staff share phones. */
+export function CheckForm(props: Props) {
+  const [visit, setVisit] = useState(0);
+  useLayoutEffect(() => () => setVisit((number) => number + 1), []);
+  return <Form key={visit} {...props} />;
+}
+
+function Form({ action, start }: Props) {
   const [values, setValues] = useState(start);
   const [state, submit, pending] = useActionState(async (previous: CheckState, form: FormData): Promise<CheckState> => {
     try {
@@ -25,6 +31,7 @@ export function CheckForm({ action, start }: Props) {
   // Not `action` on the form: React then resets the fields, and "Paid with" would show the old choice again.
   function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     const form = new FormData(event.currentTarget);
     startTransition(() => submit(form));
   }
@@ -35,7 +42,13 @@ export function CheckForm({ action, start }: Props) {
     id: `${id}-${name}`,
     name,
     value: values[name],
-    onChange: ({ target }: { target: { value: string } }) => setValues((now) => ({ ...now, [name]: target.value })),
+    onChange: ({ target }: { target: { value: string } }) => 
+      setValues((now) => ({
+        ...now,
+        // The name of one bank or app says nothing about another.
+        ...(name === "provider" && { name: target.value === start.provider ? start.name : "" }),
+        [name]: target.value,
+      })),
     ...(state.field === name && { "aria-invalid": true, "aria-describedby": `${id}-error` }),
   });
   const label = (name: keyof Values, text: string) => <label htmlFor={`${id}-${name}`}>{text}</label>;

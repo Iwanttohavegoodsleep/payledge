@@ -170,8 +170,8 @@ The secret key lives in one file, `lib/supabase/admin.ts`, marked `server-only`.
 lock the row; did the caller make it?
   not a draft any more                     --> change nothing, give its status
   try to save                              --> saved
-  the unique index refuses, because the
-  reference is saved in this store already --> duplicate, link to the first one
+  the unique index refuses, because this
+  store + provider has the reference saved --> duplicate, link to the first one
 ```
 
 Known limit: two different banks, or two "other" wallets, that show the same reference count as a duplicate. The app name isn't part of the check, because the AI may write one bank's name in two ways, and a reused receipt would then pass.

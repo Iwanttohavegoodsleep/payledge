@@ -59,6 +59,10 @@ test("the same reference becomes a duplicate of the first, also with other space
     assert.equal((await confirm(a.cashier, again, { new_reference })).data, "duplicate");
     const row = await rowOf(again);
     assert.deepEqual([row.status, row.duplicate_of], ["duplicate", first]);
+    // It keeps its own checked values, and stays a duplicate.
+    assert.deepEqual([row.amount_centavos, row.reference_number], [48000, new_reference.trim()]);
+    assert.equal((await confirm(a.cashier, again)).data, "duplicate");
+    assert.deepEqual(await rowOf(again), row);
   }
   // Another provider, or another store, has its own numbers.
   assert.equal((await confirm(a.cashier, await draft(a, a.cashier), { new_reference: "AB12345678", new_provider: "maya" })).data, "saved");
@@ -109,10 +113,12 @@ test("missing or wrong values are refused, and the draft stays", async () => {
     { new_reference: null }, { new_reference: "" }, { new_reference: " - " }, { new_reference: "1".repeat(121) },
     { new_provider: null }, { new_provider: "bank" }, { new_provider: "other", new_provider_name: "  " },
     { new_provider: "bank", new_provider_name: "x".repeat(81) },
+    { new_provider: "bank", new_provider_name: "\t\r\n" }, { new_provider: "bank", new_provider_name: "\u00a0" }, { new_reference: "\n" },
   ]) assert.equal((await confirm(a.cashier, id, values as Partial<Args>)).error?.code, "23514", JSON.stringify(values));
   assert.deepEqual(await rowOf(id), before);
-  assert.equal((await confirm(a.cashier, id, { new_provider: "bank", new_provider_name: " BPI " })).data, "saved");
-  assert.equal((await rowOf(id)).provider_name, "BPI");
+  assert.equal((await confirm(a.cashier, id, { new_provider: "bank", new_provider_name: "\n BPI\t", new_reference: "\tR-1 2\n" })).data, "saved");
+  const { provider_name, reference_number } = await rowOf(id);
+  assert.deepEqual([provider_name, reference_number], ["BPI", "R-1 2"]);
 });
 
 test("a receipt time without a time zone is the store's time", async () => {
@@ -127,5 +133,13 @@ test("a receipt time without a time zone is the store's time", async () => {
     const id = await draft(store, store.cashier, { paid_at });
     assert.equal((await confirm(store.cashier, id)).error, null);
     assert.equal(new Date((await rowOf(id)).paid_at!).toISOString(), utc);
+  }
+});
+
+test("a strange receipt time is left out, and does not stop the saving", async () => {
+  for (const paid_at of ["", "not a date", "2026-02-30T14:35:00", 12345, true, {}, []]) {
+    const id = await draft(a, a.cashier, { paid_at });
+    assert.equal((await confirm(a.cashier, id)).data, "saved", JSON.stringify(paid_at));
+    assert.equal((await rowOf(id)).paid_at, null);
   }
 });

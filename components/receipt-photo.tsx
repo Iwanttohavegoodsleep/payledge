@@ -2,8 +2,9 @@
 
 import { Camera, Image as Picture } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { newId } from "@/lib/new-id";
 import { shrinkPhoto } from "@/lib/photo";
 
 /** The id is made here, once for each photo, so sending it again after a bad connection can't save it twice. */
@@ -29,7 +30,9 @@ function Picker() {
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const newest = useRef(0);
-  const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [opening, startOpening] = useTransition();
+  const sending = uploading || opening;
   const [error, setError] = useState("");
   const router = useRouter();
   const ready = typeof step === "object";
@@ -45,7 +48,7 @@ function Picker() {
     setStep("working");
     setError("");
     const result = await shrinkPhoto(file).then(
-      (small) => ({ id: crypto.randomUUID(), file: small }),
+      (small) => ({ id: newId(), file: small }),
       () => "failed" as const,
     );
     // A slow photo must not replace one that was chosen after it.
@@ -54,16 +57,16 @@ function Picker() {
 
   async function send({ id, file }: Photo) {
     const turn = newest.current;
-    setSending(true);
+    setUploading(true);
     setError("");
     const form = new FormData();
     form.set("id", id);
     form.set("photo", file, "receipt.jpg");
     const response = await fetch("/api/receipts", { method: "POST", body: form }).catch(() => null);
     if (turn !== newest.current) return;
+    setUploading(false);
     // Also when the AI couldn't read it: the photo is saved, and the next page asks for the values.
-    if (response?.ok) return router.push(`/scan/${id}`);
-    setSending(false);
+    if (response?.ok) return startOpening(() => router.push(`/scan/${id}`));
     setError(
       !response
         ? "Check your connection, then try again."

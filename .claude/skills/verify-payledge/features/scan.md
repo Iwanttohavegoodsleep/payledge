@@ -26,7 +26,7 @@ Without a Gemini key, put `GEMINI_STAND_IN=good` in the shell before `npm run ve
 8. Press **Zoom in**, move the photo around, and press **Zoom out**.
 9. Change the amount to `1,480.50`. The button says **Save ₱1,480.50**. Press it. "Receipt saved" shows. Reload: ₱1,480.50 is still there.
 10. Press **Scan another**, use any photo, and save it with the same reference number, written with other spaces or dashes. "Already used" shows, and **See the first one** opens the first receipt.
-11. Choose **Bank** or **Other wallet**. A field for the name appears, and it must be filled in.
+11. Press **Scan another**, use any photo, and choose **Bank** or **Other wallet**. An empty field for the name appears, and it must be filled in.
 
 To check the small file on a computer, open the photo's address (`blob:...`, on the image) in a new tab and save it. It is a JPEG of at most 1600 px on the long side, with its small text still readable and no place in its properties.
 
@@ -43,7 +43,7 @@ To check the small file on a computer, open the photo's address (`blob:...`, on 
 
 ## Rows
 
-    select status, amount_centavos, reference_number, provider, provider_name, duplicate_of, ai_result from payments order by captured_at;
+    npm run verify sql "select status, amount_centavos, reference_number, provider, provider_name, duplicate_of, ai_result from payments order by captured_at"
 
 `ai_result` keeps what the AI read, also after a value was changed.
 

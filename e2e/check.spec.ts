@@ -80,7 +80,8 @@ test("a wrong value is marked, and what was typed stays", async ({ page }) => {
 
   await field(page, "Amount in pesos").fill("70");
   await field(page, "Paid with").selectOption("bank");
-  await field(page, "Name of the bank").fill("");
+  // Not the "GCash" that the AI read.
+  await expect(field(page, "Name of the bank")).toHaveValue("");
   await page.getByRole("button", { name: "Save ₱70.00" }).click();
   await expect(alert(page)).toHaveText("Type the name of the bank.");
   await expect(field(page, "Paid with")).toHaveValue("bank");
@@ -110,6 +111,15 @@ test("a lost connection keeps the photo and the values, and trying again saves o
   await page.getByRole("button", { name: "Save ₱99.00" }).click();
   await expect(alert(page)).toHaveText("Check your connection, then try again.");
   await page.context().setOffline(false);
+  // The receipt is saved, but the answer is lost.
+  await page.route("**/scan/*", async (route) => {
+    await route.fetch();
+    await route.abort();
+  }, { times: 1 });
+  await page.getByRole("button", { name: "Save ₱99.00" }).click();
+  await expect(alert(page)).toHaveText("Check your connection, then try again.");
+  const saved = await admin().from("payments").select("status, amount_centavos").eq("created_by", user);
+  expect(saved.data).toEqual([{ status: "saved", amount_centavos: 9900 }]);
   await page.getByRole("button", { name: "Save ₱99.00" }).click();
   await expect(heading(page, "Receipt saved")).toBeVisible();
 });
@@ -131,6 +141,36 @@ test("a photo the AI couldn't read can still be typed in", async ({ page }) => {
   await field(page, "Paid with").selectOption("maya");
   await page.getByRole("button", { name: "Save ₱70.00" }).click();
   await expect(heading(page, "Receipt saved")).toBeVisible();
+});
+
+test("a cashier can't open the first receipt when it is a colleague's", async ({ page, browser }) => {
+  const user = await asCashier(page);
+  await scan(page);
+  await page.getByRole("button", { name: "Save ₱480.00" }).click();
+  await expect(heading(page, "Receipt saved")).toBeVisible();
+  const { data } = await admin().from("store_members").select("store_id").eq("user_id", user).single();
+  const colleague = await (await browser.newContext()).newPage();
+  await signInNew(colleague, async (user_id) => {
+    const row = { user_id, store_id: data!.store_id, role: "cashier", display_name: "Leo" };
+    expect((await admin().from("store_members").insert(row)).error).toBeNull();
+  });
+  await scan(colleague);
+  await colleague.getByRole("button", { name: "Save ₱480.00" }).click();
+  await expect(heading(colleague, "Already used")).toBeVisible();
+  await expect(colleague.getByRole("link", { name: "See the first one" })).toHaveCount(0);
+});
+
+test("leaving the check screen forgets what was typed", async ({ page }) => {
+  await asCashier(page);
+  await scan(page);
+  await field(page, "Amount in pesos").fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(alert(page)).toBeVisible();
+  await page.getByRole("link", { name: "Scan again" }).click();
+  await expect(heading(page, "Scan a receipt")).toBeVisible();
+  await page.goBack();
+  await expect(field(page, "Amount in pesos")).toHaveValue("480.00");
+  await expect(alert(page)).toHaveCount(0);
 });
 
 test("only the person who took the photo can check it", async ({ page, browser }) => {
