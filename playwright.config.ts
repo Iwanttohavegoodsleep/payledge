@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // `next build` and `next start` don't read this file on their own.
 process.loadEnvFile(".env.development.local");
+// The browser tests never call the real Gemini, also when the shell has a key.
+process.env.GEMINI_STAND_IN = "good";
 
 const baseURL = "http://localhost:3100";
 

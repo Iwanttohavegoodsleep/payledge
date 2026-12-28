@@ -5,7 +5,45 @@ export type Database = {
   
   "public": {
           Tables: {
-            "store_members": {
+            "payments": {
+                  Row: {
+                    "ai_model": string | null,"ai_result": Json | null,"amount_centavos": number | null,"arrived_at": string | null,"arrived_by": string | null,"captured_at": string,"created_by": string,"duplicate_of": string | null,"id": string,"image_path": string | null,"paid_at": string | null,"provider": Database["public"]['Enums']["provider"] | null,"provider_name": string | null,"reference_key": string | null,"reference_number": string | null,"removed_at": string | null,"removed_by": string | null,"status": Database["public"]['Enums']["pay_status"],"store_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ai_model"?: string | null,"ai_result"?: Json | null,"amount_centavos"?: number | null,"arrived_at"?: string | null,"arrived_by"?: string | null,"captured_at"?: string,"created_by": string,"duplicate_of"?: string | null,"id": string,"image_path"?: string | null,"paid_at"?: string | null,"provider"?: Database["public"]['Enums']["provider"] | null,"provider_name"?: string | null,"reference_key"?: never,"reference_number"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"status"?: Database["public"]['Enums']["pay_status"],"store_id": string
+                  }
+                  Update: {
+                    "ai_model"?: string | null,"ai_result"?: Json | null,"amount_centavos"?: number | null,"arrived_at"?: string | null,"arrived_by"?: string | null,"captured_at"?: string,"created_by"?: string,"duplicate_of"?: string | null,"id"?: string,"image_path"?: string | null,"paid_at"?: string | null,"provider"?: Database["public"]['Enums']["provider"] | null,"provider_name"?: string | null,"reference_key"?: never,"reference_number"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"status"?: Database["public"]['Enums']["pay_status"],"store_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payments_store_id_arrived_by_fkey"
+      columns: ["store_id","arrived_by"]
+isOneToOne: false
+      referencedRelation: "store_members"
+      referencedColumns: ["store_id","user_id"]
+    },{
+      foreignKeyName: "payments_store_id_created_by_fkey"
+      columns: ["store_id","created_by"]
+isOneToOne: false
+      referencedRelation: "store_members"
+      referencedColumns: ["store_id","user_id"]
+    },{
+      foreignKeyName: "payments_store_id_duplicate_of_fkey"
+      columns: ["store_id","duplicate_of"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["store_id","id"]
+    },{
+      foreignKeyName: "payments_store_id_removed_by_fkey"
+      columns: ["store_id","removed_by"]
+isOneToOne: false
+      referencedRelation: "store_members"
+      referencedColumns: ["store_id","user_id"]
+    }
+                  ]
+                },"store_members": {
                   Row: {
                     "active": boolean,"display_name": string,"role": Database["public"]['Enums']["member_role"],"store_id": string,"user_id": string
                   }
@@ -27,14 +65,14 @@ isOneToOne: false
                   ]
                 },"stores": {
                   Row: {
-                    "created_at": string,"id": string,"name": string,"timezone": string
+                    "ai_day": string | null,"ai_reads": number,"created_at": string,"id": string,"name": string,"timezone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string,"timezone"?: string
+                    "ai_day"?: string | null,"ai_reads"?: number,"created_at"?: string,"id"?: string,"name": string,"timezone"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string,"timezone"?: string
+                    "ai_day"?: string | null,"ai_reads"?: number,"created_at"?: string,"id"?: string,"name"?: string,"timezone"?: string
                   }
                   Relationships: [
                     
@@ -55,10 +93,18 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"email": string,"joined": boolean,"user_id": string
             }[]
+                           },
+"save_extraction":
+{ Args: { "model": string,"new_reading": Json,"payment_id": string }; Returns: Json
+                           },
+"start_receipt":
+{ Args: { "member_id": string,"payment_id": string,"photo_path": string }; Returns: {
+              "is_draft": boolean,"may_read": boolean,"reading": Json
+            }[]
                            }
           }
           Enums: {
-            "member_role": "owner"|"cashier"
+            "member_role": "owner"|"cashier","pay_status": "draft"|"saved"|"duplicate"|"removed","provider": "gcash"|"maya"|"bank"|"other"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -174,7 +220,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "member_role": ["owner", "cashier"]
+            "member_role": ["owner", "cashier"],"pay_status": ["draft", "saved", "duplicate", "removed"],"provider": ["gcash", "maya", "bank", "other"]
           }
         }
 } as const
