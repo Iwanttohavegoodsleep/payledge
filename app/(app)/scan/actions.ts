@@ -52,7 +52,8 @@ export async function setArrived(id: string, arrived: boolean): Promise<OwnerAct
 
   const { error } = await (await createClient()).rpc("set_arrived", { payment_id: id, arrived });
   if (error?.code === "42501") return { error: "Only the store owner can mark payments as arrived." };
-  if (error) {
+  // Removed in another window just before (23514). The page then shows that.
+  if (error && error.code !== "23514") {
     console.error("Updating arrival failed:", error.code);
     return { error: "We couldn't update this receipt. Try again in a minute." };
   }

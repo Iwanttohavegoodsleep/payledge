@@ -46,6 +46,8 @@ test("summarizeDay counts only saved entries and groups by provider name, cashie
     reference_number: "9018 4421 0093",
     provider: "gcash",
     provider_name: "GCash",
+    paid_at: null,
+    unreadable_reasons: [],
   };
   const payments: SummaryPayment[] = [
     {
@@ -145,6 +147,8 @@ test("receiptLabels distinguishes untouched, edited, and typed by hand", () => {
     reference_number: "9018 4421 0093",
     provider: "gcash",
     provider_name: "GCash",
+    paid_at: null,
+    unreadable_reasons: [],
   };
   assert.deepEqual(
     receiptLabels({ amount_centavos: 48000, reference_number: "9018-4421-0093", provider: "gcash", provider_name: null, ai_result: ai }),
@@ -168,4 +172,16 @@ test("receiptLabels distinguishes untouched, edited, and typed by hand", () => {
     }),
     { edited: false, typedByHand: true },
   );
+  // The same rule as on the check screen: one missing value is enough.
+  for (const missing of [{ amount_centavos: null }, { reference_number: null }]) {
+    assert.deepEqual(
+      receiptLabels({ amount_centavos: 48000, reference_number: "9018 4421 0093", provider: "gcash", provider_name: null, ai_result: { ...ai, ...missing } }),
+      { edited: false, typedByHand: true },
+    );
+  }
+  const saved = { amount_centavos: 48000, reference_number: "9018 4421 0093", provider_name: null, ai_result: ai };
+  assert.equal(receiptLabels({ ...saved, provider: "maya" }).edited, true);
+  const bank = { ...saved, provider: "bank" as const, ai_result: { ...ai, provider: "bank", provider_name: "BPI" } };
+  assert.equal(receiptLabels({ ...bank, provider_name: " bpi" }).edited, false);
+  assert.equal(receiptLabels({ ...bank, provider_name: "BDO" }).edited, true);
 });

@@ -6,6 +6,7 @@ import { ReceiptSearch } from "@/components/receipt-search";
 import { Unfinished } from "@/components/unfinished";
 import { requireMember } from "@/lib/auth/member";
 import { paidWith, type Provider } from "@/lib/check";
+import { readDay, summaryColumns } from "@/lib/day-receipts";
 import { toPesos } from "@/lib/money";
 import {
   dayBoundsUtc,
@@ -22,6 +23,8 @@ import {
 } from "@/lib/receipt-summary";
 import { createClient } from "@/lib/supabase/server";
 
+const searchLimit = 50;
+
 type SearchParams = { day?: string | string[]; q?: string | string[] };
 const firstParam = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)?.trim() ?? "";
 
@@ -31,14 +34,13 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   const supabase = await createClient();
   const params = await searchParams;
 
-  const [{ data: storeRow, error: storeError }, { data: members, error: membersError }] = await Promise.all([
-    supabase.from("stores").select("timezone").eq("id", store.id).maybeSingle(),
-    supabase.from("store_members").select("user_id, display_name").eq("store_id", store.id),
-  ]);
-  if (storeError) throw new Error(`Could not load store settings: ${storeError.code}`);
+  const { data: members, error: membersError } = await supabase
+    .from("store_members")
+    .select("user_id, display_name")
+    .eq("store_id", store.id);
   if (membersError) throw new Error(`Could not load store members: ${membersError.code}`);
 
-  const timeZone = storeRow?.timezone ?? "Asia/Manila";
+  const timeZone = store.timezone;
   const cashierNames: Record<string, string> = {};
   for (const m of members ?? []) cashierNames[m.user_id] = m.display_name;
 
@@ -52,11 +54,11 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
     const matches = refKey
       ? await supabase
           .from("payments")
-          .select("id, status, amount_centavos, provider, provider_name, reference_number, captured_at, arrived_at, created_by, duplicate_of, ai_result")
+          .select(summaryColumns)
           .ilike("reference_key", `%${refKey}%`)
           .in("status", ["saved", "duplicate", "removed"])
           .order("captured_at", { ascending: false })
-          .limit(50)
+          .limit(searchLimit)
       : { data: [], error: null };
     if (matches.error) throw new Error(`Could not search receipts: ${matches.error.code}`);
     const results = (matches.data ?? []) as SummaryPayment[];
@@ -64,15 +66,19 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
     return (
       <>
         {owner && <OwnerNav current="/" />}
-        <div className="grid gap-6">
+        <div className="mb-6 grid gap-6">
           <div className="grid gap-1.5">
             {!owner && <p className="text-muted-foreground wrap-anywhere">{name}</p>}
             <h1 className="text-lg font-medium tracking-tight wrap-anywhere">{store.name}</h1>
           </div>
-          <ReceiptSearch query={query} day={day} />
+          <ReceiptSearch key={query} query={query} day={day} />
           <section className="grid gap-3">
             <h2 className="text-base font-medium">
-              {results.length === 1 ? "1 matching receipt" : `${results.length} matching receipts`}
+              {results.length === 1
+                ? "1 matching receipt"
+                : results.length === searchLimit
+                  ? `The newest ${searchLimit} matching receipts`
+                  : `${results.length} matching receipts`}
             </h2>
             {results.length === 0 ? (
               <p className="rounded-xl bg-muted p-6 text-muted-foreground">
@@ -98,16 +104,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   }
 
   const { start, end } = dayBoundsUtc(day, timeZone);
-  const { data: dayRows, error: dayError } = await supabase
-    .from("payments")
-    .select("id, status, amount_centavos, provider, provider_name, reference_number, captured_at, arrived_at, created_by, duplicate_of, ai_result")
-    .gte("captured_at", start)
-    .lt("captured_at", end)
-    .in("status", ["saved", "duplicate"])
-    .order("captured_at", { ascending: false });
-  if (dayError) throw new Error(`Could not load receipts: ${dayError.code}`);
-
-  const payments = (dayRows ?? []) as SummaryPayment[];
+  const payments = await readDay(supabase, start, end);
   const summary = summarizeDay(payments, cashierNames, timeZone);
 
   const firstIds = [...new Set(summary.duplicates.map((d) => d.duplicate_of).filter((id): id is string => Boolean(id)))];
@@ -115,7 +112,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   if (firstIds.length > 0) {
     const { data: firstRows, error: firstError } = await supabase
       .from("payments")
-      .select("id, status, amount_centavos, provider, provider_name, reference_number, captured_at, arrived_at, created_by, duplicate_of, ai_result")
+      .select(summaryColumns)
       .in("id", firstIds);
     if (firstError) throw new Error(`Could not load original receipts: ${firstError.code}`);
     for (const row of (firstRows ?? []) as SummaryPayment[]) firstMap.set(row.id, row);
@@ -135,7 +132,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   return (
     <>
       {owner && <OwnerNav current="/" />}
-      <div className="grid gap-8">
+      <div className="mb-6 grid gap-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="grid gap-1">
             {!owner && <p className="text-muted-foreground wrap-anywhere">{name}</p>}
@@ -312,7 +309,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
             </h2>
             {summary.saved.length === 0 ? (
               <p className="rounded-xl bg-muted p-6 text-muted-foreground">
-                No receipts saved on this day. Scan a receipt to add one.
+                {isToday ? "No receipts saved today yet. Scan a receipt to add one." : "No receipts were saved on this day."}
               </p>
             ) : (
               <ul className="divide-y divide-border">

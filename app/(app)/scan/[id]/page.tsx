@@ -36,15 +36,12 @@ async function readPayment(id: string) {
     const found = await supabase.from("payments").select("id").eq("id", data.duplicate_of).maybeSingle();
     first = !!found.data;
   }
-  const [{ data: creator }, { data: storeRow }] = await Promise.all([
-    supabase.from("store_members").select("display_name").eq("user_id", data.created_by).maybeSingle(),
-    supabase.from("stores").select("timezone").eq("id", data.store_id).maybeSingle(),
-  ]);
+  // A cashier can only read their own name, and only their own payments.
+  const creator = await supabase.from("store_members").select("display_name").eq("user_id", data.created_by).maybeSingle();
   return {
     ...data,
     first,
-    creatorName: creator?.display_name ?? null,
-    timeZone: storeRow?.timezone ?? "Asia/Manila",
+    creatorName: creator.data?.display_name,
     photo: data.image_path && (await photoLink(supabase, data.image_path)),
   };
 }
@@ -116,7 +113,8 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
     <ReceiptPaper paidWith={paidWith(provider, payment.provider_name)} amount={toPesos(amount)} reference={reference} />
   );
   const labels = receiptLabels(payment);
-  const capturedLabel = formatDateTimeInZone(payment.captured_at, payment.timeZone);
+  const capturedLabel = formatDateTimeInZone(payment.captured_at, store.timezone);
+  const owns = status === "saved" && role === "owner";
   return (
     <Screen photo={payment.photo} photoLast>
       {paper && (
@@ -134,7 +132,7 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
           <>
             <ResultHeading>Receipt saved</ResultHeading>
             <p className="text-xs text-muted-foreground tabular-nums">
-              {payment.creatorName ? `${payment.creatorName}, ${capturedLabel}` : capturedLabel}
+              Scanned {payment.creatorName && `by ${payment.creatorName}, `}{capturedLabel}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {payment.arrived_at && (
@@ -155,7 +153,7 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
           <>
             <ResultHeading problem>Already used</ResultHeading>
             <p className="text-xs text-muted-foreground tabular-nums">
-              {payment.creatorName ? `${payment.creatorName}, ${capturedLabel}` : capturedLabel}
+              Scanned {payment.creatorName && `by ${payment.creatorName}, `}{capturedLabel}
             </p>
             {(labels.edited || labels.typedByHand) && (
               <div className="flex flex-wrap items-center gap-2">
@@ -181,20 +179,20 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
           <>
             <ResultHeading>This receipt was removed</ResultHeading>
             <p className="text-muted-foreground">
-              It is not counted in your total, and its reference number can be saved again.
+              It is not in the total, and its reference number can be used again.
             </p>
           </>
         )}
       </div>
-      {status === "saved" && role === "owner" && (
+      {owns && (
         <OwnerReceiptActions
           arrived={Boolean(payment.arrived_at)}
-          onToggleArrived={setArrived.bind(null, id, !payment.arrived_at)}
-          onRemove={removePayment.bind(null, id)}
+          setArrived={setArrived.bind(null, id)}
+          remove={removePayment.bind(null, id)}
         />
       )}
       <div className="grid gap-2">
-        <Link href="/scan" className={buttonVariants({ size: "lg" })}>
+        <Link href="/scan" className={buttonVariants({ size: "lg", variant: owns ? "secondary" : "default" })}>
           Scan another
         </Link>
         <Link href="/" className={buttonVariants({ variant: "secondary", size: "lg" })}>

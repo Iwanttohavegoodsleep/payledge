@@ -1,4 +1,6 @@
 import { needsName, paidWith, type Provider } from "@/lib/check";
+import { receiptExtractionSchema } from "@/lib/extract";
+import { typedByHand } from "@/lib/reading";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -137,42 +139,20 @@ export type ReceiptLabelFlags = {
   typedByHand: boolean;
 };
 
-/** Determines whether a saved/duplicate receipt was typed by hand or edited from the AI's reading. */
-export function receiptLabels(payment: {
-  amount_centavos: number | null;
-  reference_number: string | null;
-  provider: Provider | null;
-  provider_name: string | null;
-  ai_result: unknown;
-}): ReceiptLabelFlags {
-  const ai =
-    payment.ai_result && typeof payment.ai_result === "object" && !Array.isArray(payment.ai_result)
-      ? (payment.ai_result as Record<string, unknown>)
-      : null;
+/** Whether a person typed the receipt by hand, or changed what the AI read. */
+export function receiptLabels(
+  payment: Pick<SummaryPayment, "amount_centavos" | "reference_number" | "provider" | "provider_name" | "ai_result">,
+): ReceiptLabelFlags {
+  const ai = receiptExtractionSchema.safeParse(payment.ai_result).data;
+  if (!ai || typedByHand(ai)) return { edited: false, typedByHand: true };
 
-  const typedByHand =
-    !ai ||
-    ai.is_receipt === false ||
-    (ai.amount_centavos == null && ai.reference_number == null);
-
-  if (typedByHand) return { edited: false, typedByHand: true };
-
-  const aiAmount = typeof ai.amount_centavos === "number" ? ai.amount_centavos : null;
-  const aiRef = typeof ai.reference_number === "string" ? normalizeReferenceKey(ai.reference_number) : "";
-  const savedRef = payment.reference_number ? normalizeReferenceKey(payment.reference_number) : "";
-  const aiProvider = typeof ai.provider === "string" ? ai.provider : null;
-  const aiName = typeof ai.provider_name === "string" ? ai.provider_name.trim().toLowerCase() : "";
-  const savedName = (payment.provider_name ?? "").trim().toLowerCase();
-
-  const amountChanged = aiAmount !== payment.amount_centavos;
-  const refChanged = aiRef !== savedRef;
-  const providerChanged = aiProvider !== payment.provider;
-  const nameChanged = Boolean(payment.provider && needsName(payment.provider) && aiName !== savedName);
-
-  return {
-    edited: amountChanged || refChanged || providerChanged || nameChanged,
-    typedByHand: false,
-  };
+  const plain = (name: string | null) => (name ?? "").trim().toLowerCase();
+  const edited =
+    ai.amount_centavos !== payment.amount_centavos ||
+    normalizeReferenceKey(ai.reference_number ?? "") !== normalizeReferenceKey(payment.reference_number ?? "") ||
+    ai.provider !== payment.provider ||
+    (payment.provider !== null && needsName(payment.provider) && plain(ai.provider_name) !== plain(payment.provider_name));
+  return { edited, typedByHand: false };
 }
 
 export type ProviderTotal = {

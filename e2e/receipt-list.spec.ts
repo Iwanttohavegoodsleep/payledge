@@ -30,6 +30,24 @@ async function seedPayment(opts: {
   return id;
 }
 
+test("a new store has an empty list, and other days can be opened", async ({ page }) => {
+  await signInNew(page, (id) => join(id, true, "owner"));
+  await expect(page.getByTestId("day-total")).toHaveText("₱0.00");
+  await expect(page.getByText("No receipts saved today yet. Scan a receipt to add one.")).toBeVisible();
+  await page.getByRole("link", { name: "Day before" }).click();
+  await expect(page.getByText("No receipts were saved on this day.")).toBeVisible();
+  await page.getByRole("link", { name: "Next day" }).click();
+  await expect(page.getByText("No receipts saved today yet. Scan a receipt to add one.")).toBeVisible();
+  for (const day of ["2026-02-30", "2999-01-01", "x"]) {
+    await page.goto(`/?day=${day}`);
+    await expect(page.getByText("No receipts saved today yet. Scan a receipt to add one.")).toBeVisible();
+  }
+  await page.goto("/?q=---");
+  await expect(heading(page, "Made-up Store")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "0 matching receipts" })).toBeVisible();
+  await noSidewaysScroll(page);
+});
+
 test("owner sees daily total, provider/cashier breakdown, duplicates, search, tick arrived and remove", async ({ page, browser }) => {
   const ownerId = await signInNew(page, (id) => join(id, true, "owner"));
   const { data: storeRow } = await admin().from("store_members").select("store_id").eq("user_id", ownerId).single();
@@ -106,10 +124,22 @@ test("owner sees daily total, provider/cashier breakdown, duplicates, search, ti
   await page.goto(`/scan/${p1}`);
   await expect(page.getByText("Edited")).toBeVisible();
   await page.getByRole("button", { name: "It arrived" }).click();
-  await expect(page.getByRole("button", { name: "Untick arrived" })).toBeVisible();
-  await page.getByRole("button", { name: "Untick arrived" }).click();
+  await expect(page.getByRole("button", { name: "Untick" })).toBeVisible();
+  await page.getByRole("button", { name: "Untick" }).click();
   await expect(page.getByRole("button", { name: "It arrived" })).toBeVisible();
 
+  // It asks first, and a double tap removes nothing.
+  await page.getByRole("button", { name: "Remove" }).dblclick();
+  // Time for a request that must not be there.
+  await page.waitForLoadState("networkidle");
+  expect((await admin().from("payments").select("status").eq("id", p1).single()).data).toEqual({ status: "saved" });
+  await page.reload();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await expect(page.getByRole("button", { name: "Remove" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "It arrived" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Remove this receipt? It leaves the total, and you can't bring it back.")).toBeVisible();
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(heading(page, "This receipt was removed")).toBeVisible();
 

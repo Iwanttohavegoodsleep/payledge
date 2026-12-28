@@ -21,8 +21,8 @@ Sign in and open `/`. Use **Day before** / **Next day** to switch days, or the s
 3. Check **Used twice**: any duplicate saved that day appears apart, beside its first entry, with links to both.
 4. Type a reference number into **Search reference number** using different spaces or dashes, and press **Search**. Matching receipts appear across all days.
 5. Open a receipt from the list (`/scan/<id>`). Confirm its photo, cashier/time, and **Edited** or **Typed by hand** label when applicable.
-6. Press **It arrived**. Reload: the green arrived badge and **Untick arrived** button stay. Press **Untick arrived** to clear it.
-7. Press **Remove** on a wrong entry. "This receipt was removed" shows, the day's total drops, and scanning the same reference number again now saves as `saved`.
+6. Press **It arrived**. Reload: the green arrived badge and **Untick** button stay. Press **Untick** to clear it.
+7. Press **Remove** on a wrong entry. It asks first. **Keep it** changes nothing. Press **Remove** twice, and "This receipt was removed" shows, the day's total drops, and scanning the same reference number again now saves as `saved`.
 8. Sign in as a cashier and open `/` and `/scan/<id>`: only their own receipts and total appear, and neither **It arrived** nor **Remove** is shown.
 
 ## Must not happen
@@ -30,6 +30,8 @@ Sign in and open `/`. Use **Day before** / **Next day** to switch days, or the s
 - Duplicates, drafts, or removed entries are counted in the daily total.
 - A cashier can tick arrived or remove a receipt, either in the UI or by calling `set_arrived` / `remove_payment` directly.
 - A receipt saved near midnight lands on the wrong day for the store's time zone.
+- A double tap on **Remove** removes the receipt without an answer to the question.
+- The total of a day with more than 1,000 receipts leaves some out.
 - Horizontal scrolling on 390 px phones or 1280 px desktop.
 
 ## Rows

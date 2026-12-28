@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { before, test } from "node:test";
+import { readDay } from "@/lib/day-receipts";
+import { summarizeDay } from "@/lib/receipt-summary";
 import { photoPath } from "@/lib/receipts";
+import { sql } from "./helpers/sql";
 import { admin, makePerson, makeStore, makeTwoStores, visitor } from "./helpers/stores";
 
 type Store = Awaited<ReturnType<typeof makeStore>>;
@@ -111,4 +114,27 @@ test("owner remove_payment frees the reference number and refuses cashiers and o
   // The same reference number can now be saved again.
   const replacement = await savePayment(a, a.cashier, first.reference);
   assert.equal(replacement.status, "saved");
+});
+
+test("a day with more than 1,000 receipts counts all of them, for the owner and for each cashier", async () => {
+  const store = await makeStore();
+  const insert = (person: Person, count: number, at: string, status = "saved") =>
+    assert.equal(
+      sql(`insert into public.payments (id, store_id, created_by, status, provider, amount_centavos, reference_number, captured_at)
+        select gen_random_uuid(), '${store.id}', '${person.id}', '${status}', 'gcash', 100, gen_random_uuid()::text, '${at}'
+        from generate_series(1, ${count})`),
+      "",
+    );
+  // All in the same moment, so the pages need an order of their own.
+  insert(store.owner, 1100, "2026-12-28T01:00:00Z");
+  insert(store.cashier, 1000, "2026-12-28T02:00:00Z");
+  insert(store.cashier, 1, "2026-12-28T02:00:00Z", "duplicate");
+  insert(store.owner, 1, "2026-12-27T15:59:59.999Z");
+  insert(store.owner, 1, "2026-12-28T16:00:00Z");
+  for (const [person, saved] of [[store.owner, 2100], [store.cashier, 1000]] as const) {
+    const rows = await readDay(person.client, "2026-12-27T16:00:00Z", "2026-12-28T16:00:00Z");
+    assert.equal(new Set(rows.map(({ id }) => id)).size, saved + 1);
+    assert.equal(summarizeDay(rows, {}, "Asia/Manila").dayTotal, saved * 100);
+  }
+  assert.deepEqual(await readDay(b.owner.client, "2026-12-27T16:00:00Z", "2026-12-28T16:00:00Z"), []);
 });
