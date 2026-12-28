@@ -14,7 +14,7 @@ import { requireMember } from "@/lib/auth/member";
 import { needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
-import { readingMessage, typedByHand } from "@/lib/reading";
+import { limitReached, readingMessage, typedByHand } from "@/lib/reading";
 import { photoLink } from "@/lib/receipts";
 import { createClient } from "@/lib/supabase/server";
 import { when } from "@/lib/when";
@@ -45,6 +45,14 @@ async function readFirstUse(id: string, timezone: string) {
   return data ? `${when(new Date(data.used_at), timezone)} by ${data.used_by}` : undefined;
 }
 
+/** The problem in the address, but the daily limit as it is now: the address may be from yesterday, or not say it. */
+async function whyNotRead(problem: unknown, store: { id: string; timezone: string }) {
+  const { data, error } = await (await createClient()).from("stores").select("ai_day, ai_reads").eq("id", store.id).single();
+  if (error) throw new Error(`Could not read the daily limit: ${error.code}`);
+  if (limitReached(data, store.timezone)) return "daily_limit";
+  return problem === "daily_limit" ? undefined : problem;
+}
+
 async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
   const { userId, store } = await requireMember();
   const payment = await readPayment((await params).id);
@@ -56,7 +64,7 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
     const name = (reading?.provider && needsName(reading.provider) && reading.provider_name) || "";
     const mine = payment.created_by === userId;
     const { heading, text, again, ready } = mine
-      ? readingMessage(reading, (await searchParams).problem)
+      ? readingMessage(reading, reading ? undefined : await whyNotRead((await searchParams).problem, store))
       : { heading: "Not checked yet", text: "The person who took this photo still has to check and save it." };
     const actions = <DraftActions id={id} again={again} discard={discardDraft.bind(null, id)} />;
     const used = mine ? await readFirstUse(id, store.timezone) : undefined;
@@ -70,8 +78,6 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
           <>
             {!ready && actions}
             <CheckForm
-              // Starts again with the values when the photo is read later.
-              key={String(!!reading)}
               action={confirmPayment.bind(null, id)}
               start={{
                 amount: reading?.amount_centavos ? (reading.amount_centavos / 100).toFixed(2) : "",

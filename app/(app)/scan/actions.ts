@@ -29,7 +29,7 @@ export async function confirmPayment(id: string, _: CheckState, form: FormData):
 }
 
 /** Puts a draft away, and opens the scan page to take the photo again, or the home page. */
-export async function discardDraft(id: string, _: { error?: string }, retake: boolean): Promise<{ error?: string }> {
+export async function discardDraft(id: string, retake: boolean): Promise<{ error?: string }> {
   await requireMember();
   const { data, error } = await (await createClient()).rpc("discard_draft", { payment_id: id });
   if (error?.code === "42501") return { error: "Only the person who took this photo can discard it." };

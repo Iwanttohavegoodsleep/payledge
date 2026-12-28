@@ -204,6 +204,7 @@ test("leaving the check screen forgets what was typed", async ({ page }) => {
   await expect(alert(page)).toBeVisible();
   // As an app does it, without loading the page again.
   await page.goBack();
+  await expect(heading(page, "Scan a receipt")).toBeVisible();
   await page.goForward();
   await expect(field(page, "Amount in pesos")).toHaveValue("480.00");
   await expect(alert(page)).toHaveCount(0);

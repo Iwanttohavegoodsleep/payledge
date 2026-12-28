@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ReceiptExtraction } from "@/lib/extract";
-import { readingMessage, typedByHand } from "@/lib/reading";
+import { extractReceipt, type ReceiptExtraction } from "@/lib/extract";
+import { limitReached, readingMessage, typedByHand } from "@/lib/reading";
 
 const good: ReceiptExtraction = {
   is_receipt: true, amount_centavos: 48000, reference_number: "9018", provider: "gcash", provider_name: "GCash", paid_at: null,
@@ -40,4 +40,22 @@ test("an entry is typed by hand when the AI gave no amount or no reference numbe
   assert.ok(typedByHand({ ...good, amount_centavos: null }));
   assert.ok(typedByHand({ ...good, reference_number: null }));
   assert.ok(!typedByHand({ ...good, provider: null }));
+});
+
+test("the daily limit follows the store's day", () => {
+  const now = new Date("2026-12-28T15:59:00Z"); // 11:59 PM in Manila
+  const reached = (ai_day: string | null, ai_reads: number, time = now) => limitReached({ ai_day, ai_reads }, "Asia/Manila", time);
+  assert.ok(reached("2026-12-28", 200));
+  assert.ok(!reached("2026-12-28", 199));
+  assert.ok(!reached("2026-12-27", 200));
+  assert.ok(!reached(null, 0));
+  assert.ok(!reached("2026-12-28", 200, new Date("2026-12-28T16:00:00Z")));
+});
+
+test("the text in a photo picks the stand-in's answer, and an unknown one changes nothing", async () => {
+  const read = (text: string) => extractReceipt({ image: Buffer.from(text, "latin1"), mimeType: "image/jpeg" }, { standIn: "good" });
+  assert.equal((await read("\xff\xd8 stand-in:not_a_receipt")).extraction.is_receipt, false);
+  assert.equal((await read("\xff\xd8 stand-in:blurry")).extraction.amount_centavos, null);
+  await assert.rejects(read("\xff\xd8 stand-in:limit_reached"), { code: "rate_limited" });
+  for (const text of ["\xff\xd8", "\xff\xd8 stand-in:nonsense"]) assert.equal((await read(text)).extraction.amount_centavos, 48000);
 });

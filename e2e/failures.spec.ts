@@ -12,8 +12,8 @@ const rowsOf = async (user: string) =>
 const photoOf = (scenario: string) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`stand-in:${scenario}`)]);
 
 /** Scans a photo on the screen. On its way it is swapped for one that the stand-in answers with this scenario. */
-async function scan(page: Page, scenario: string) {
-  await page.goto("/scan");
+async function scan(page: Page, scenario: string, open = true) {
+  if (open) await page.goto("/scan");
   await page.route("**/api/receipts", async (route) => {
     const id = /name="id"\r\n\r\n([\w-]+)/.exec(route.request().postDataBuffer()!.toString("latin1"))![1];
     const photo = { name: "receipt.jpg", mimeType: "image/jpeg", buffer: photoOf(scenario) };
@@ -23,6 +23,13 @@ async function scan(page: Page, scenario: string) {
   await button(page, "Choose from gallery").click();
   await (await chooser).setFiles({ name: "receipt.png", mimeType: "image/png", buffer: await plainPicture(page, 300, 600, "#eeeeee") });
   await button(page, "Use this photo").click();
+}
+
+/** Puts another photo in the place of the saved one, so that the stand-in answers differently. */
+async function swapPhoto(page: Page, scenario: string) {
+  const { data } = await admin().from("payments").select("image_path").eq("id", page.url().match(/scan\/([\w-]+)/)![1]).single();
+  const { error } = await admin().storage.from("receipts").update(data!.image_path!, photoOf(scenario), { contentType: "image/jpeg" });
+  expect(error).toBeNull();
 }
 
 async function typeAndSave(page: Page) {
@@ -63,11 +70,8 @@ test("reading again fails, and then works", async ({ page }) => {
   await expect(alert(page)).toHaveText("Check your connection, then try again.");
   await page.context().setOffline(false);
 
-  // The same draft, with a photo that can be read.
   const id = page.url().match(/scan\/([\w-]+)/)![1];
-  const { data } = await admin().from("payments").select("image_path").eq("id", id).single();
-  const photos = admin().storage.from("receipts");
-  expect((await photos.update(data!.image_path!, photoOf("good"), { contentType: "image/jpeg" })).error).toBeNull();
+  await swapPhoto(page, "good");
   await button(page, "Read it again").click();
   await expect(heading(page, "Same as the photo?")).toBeVisible();
   await expect(field(page, "Amount in pesos")).toHaveValue("480.00");
@@ -84,7 +88,62 @@ test("after 200 readings the values can still be typed", async ({ page }) => {
   await scan(page, "good");
   await expect(heading(page, "No more readings today")).toBeVisible();
   await expect(button(page, "Read it again")).toHaveCount(0);
+  // Also from the list, where the address doesn't say it.
+  await page.getByRole("link", { name: "Finish it later" }).click();
+  await page.getByRole("region", { name: "Not saved yet" }).getByRole("link").click();
+  await expect(heading(page, "No more readings today")).toBeVisible();
+  // The next day it can be read, also when the address is from yesterday.
+  expect((await admin().from("stores").update({ ai_day: "2026-01-01" }).eq("id", data!.store_id)).error).toBeNull();
+  await page.goto(`${page.url()}?problem=daily_limit`);
+  await expect(heading(page, "This receipt was not read")).toBeVisible();
+  await expect(button(page, "Read it again")).toBeVisible();
   await typeAndSave(page);
+});
+
+test("20 seconds without an answer: says so, and the values can be typed", async ({ page }) => {
+  test.slow();
+  await asCashier(page);
+  await scan(page, "timeout");
+  await expect(heading(page, "Reading took too long")).toBeVisible({ timeout: 30_000 });
+  await expect(button(page, "Read it again")).toBeVisible();
+  await typeAndSave(page);
+});
+
+test("reading again keeps what was typed, and fills in the rest", async ({ page }) => {
+  await asCashier(page);
+  await scan(page, "bad_json");
+  await expect(heading(page, "This receipt was not read")).toBeVisible();
+  await field(page, "Amount in pesos").fill("75");
+  await swapPhoto(page, "good");
+  await button(page, "Read it again").click();
+  await expect(field(page, "Reference number")).toHaveValue("9018 4421 0093");
+  await expect(field(page, "Paid with")).toHaveValue("gcash");
+  await expect(field(page, "Amount in pesos")).toHaveValue("75");
+});
+
+test("going back shows the new receipt in the list, and an old question or message is gone", async ({ page }) => {
+  await asCashier(page);
+  await page.getByRole("link", { name: "Scan a receipt" }).click();
+  await scan(page, "bad_json", false);
+  await expect(heading(page, "This receipt was not read")).toBeVisible();
+  await page.context().setOffline(true);
+  await button(page, "Take it again").click();
+  await expect(alert(page)).toHaveText("Check your connection, then try again.");
+  await page.context().setOffline(false);
+  await button(page, "Discard").click();
+  await expect(alert(page)).toHaveCount(0);
+  await expect(button(page, "Keep it")).toBeFocused();
+  await button(page, "Keep it").click();
+  await expect(button(page, "Discard")).toBeFocused();
+  await button(page, "Discard").click();
+  await page.goBack();
+  await expect(heading(page, "Scan a receipt")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("region", { name: "Not saved yet" }).getByRole("link")).toHaveCount(1);
+  await page.goForward();
+  await page.goForward();
+  await expect(button(page, "Read it again")).toBeVisible();
+  await expect(button(page, "Keep it")).toHaveCount(0);
 });
 
 test("taking the photo again and discarding put the old one away", async ({ page }) => {
@@ -140,7 +199,7 @@ test("an unfinished receipt is still there after signing in again, only for who 
 });
 
 test("someone else can't have a receipt read again", async ({ page, browser }) => {
-  await asCashier(page);
+  const user = await asCashier(page);
   await scan(page, "bad_json");
   await expect(heading(page, "This receipt was not read")).toBeVisible();
   const address = `/api/receipts/${page.url().match(/scan\/([\w-]+)/)![1]}/extract`;
@@ -150,4 +209,14 @@ test("someone else can't have a receipt read again", async ({ page, browser }) =
   for (const path of [address, `/api/receipts/${randomUUID()}/extract`, "/api/receipts/not-an-id/extract"]) {
     expect((await other.request.post(path)).status()).toBe(404);
   }
+  // Nor the owner of the store, or the cashier after they were turned off.
+  const { data } = await admin().from("store_members").select("store_id").eq("user_id", user).single();
+  const owner = await (await browser.newContext()).newPage();
+  await signInNew(owner, async (user_id) => {
+    const row = { user_id, store_id: data!.store_id, role: "owner", display_name: "Leo" };
+    expect((await admin().from("store_members").insert(row)).error).toBeNull();
+  });
+  expect((await owner.request.post(address)).status()).toBe(404);
+  expect((await admin().from("store_members").update({ active: false }).eq("user_id", user)).error).toBeNull();
+  expect((await page.request.post(address)).status()).toBe(403);
 });

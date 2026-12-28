@@ -49,6 +49,8 @@ For each one:
 2. Or press **Take it again**. The scan page opens, and the old photo is put away.
 3. Or press **Discard**. It asks first. **Keep it** changes nothing, and the second **Discard** goes to the home page.
 
+4. Or press **Finish it later**. The home page opens.
+
 Then leave a receipt without saving. The home page lists it under "Not saved yet". Sign out and in again: it is still there. Open it and save or discard it: it is gone from the list.
 
 ## Must not happen

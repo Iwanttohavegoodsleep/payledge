@@ -68,7 +68,11 @@ function Picker() {
     // Also when the AI couldn't read it: the photo is saved, and the next page says why and asks for the values.
     if (response?.ok) {
       const problem = (await response.json().catch(() => null))?.problem;
-      return startOpening(() => router.push(problem ? `/scan/${id}?problem=${problem}` : `/scan/${id}`));
+      return startOpening(() => {
+        router.push(problem ? `/scan/${id}?problem=${problem}` : `/scan/${id}`);
+        // Or the Back button shows the home page as it was, without this receipt.
+        router.refresh();
+      });
     }
     setError(
       !response

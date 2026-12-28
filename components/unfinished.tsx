@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { paidWith } from "@/lib/check";
+import { needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
@@ -17,7 +17,7 @@ export async function Unfinished({ userId, timezone }: { userId: string; timezon
   if (error) throw new Error(`Could not read the unfinished receipts: ${error.code}`);
   if (data.length === 0) return null;
   return (
-    <section aria-labelledby="unfinished" className="mt-8 grid gap-2">
+    <section aria-labelledby="unfinished" className="mt-8 mb-6 grid gap-2">
       <h2 id="unfinished" className="font-medium">
         Not saved yet
       </h2>
@@ -32,7 +32,7 @@ export async function Unfinished({ userId, timezone }: { userId: string; timezon
               >
                 <span className="min-w-0">
                   <span className="block wrap-anywhere">
-                    {reading?.provider ? paidWith(reading.provider, reading.provider_name) : "Receipt"}
+                    {reading?.provider ? paidWith(reading.provider, needsName(reading.provider) ? reading.provider_name : null) : "Receipt"}
                   </span>
                   <span className="block text-xs text-muted-foreground">Taken {when(new Date(captured_at), timezone)}</span>
                 </span>
