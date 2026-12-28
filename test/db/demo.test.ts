@@ -102,13 +102,15 @@ test("too many starts in an hour are refused, also when they come at once, and m
   await openDemo();
   assert.equal(await startDemo(admin, 1), "busy");
 
-  const logins = () => sql(`do $$ begin if (select count(*) from auth.users u where raw_app_meta_data ->> 'demo' = 'true'
-    and not exists (select from public.store_members m where m.user_id = u.id)) > 0 then raise exception 'left over'; end if; end $$`);
+  const began = new Date().toISOString();
   const room = (await admin.rpc("clear_old_demos")).data! + 2;
   const answers = await Promise.all(Array.from({ length: 5 }, () => startDemo(admin, room)));
   assert.equal(answers.filter((answer) => answer === "busy").length, 3);
   assert.equal((await admin.rpc("clear_old_demos")).data, room);
-  assert.equal(logins(), "");
+  // Only of these starts: other tests leave logins whose store they made look old.
+  const leftOver = `select from auth.users u where u.raw_app_meta_data ->> 'demo' = 'true' and u.created_at >= '${began}'
+    and not exists (select from public.store_members m where m.user_id = u.id)`;
+  assert.equal(sql(`do $$ begin if exists (${leftOver}) then raise exception 'A login was left over'; end if; end $$`), "");
 });
 
 test("a visitor can't change the demo login, and can still sign in and out", async () => {
