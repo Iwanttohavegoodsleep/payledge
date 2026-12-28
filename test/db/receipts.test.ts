@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { before, test } from "node:test";
 import { createGeminiStandIn, type ReceiptModelCaller } from "@/lib/gemini-stand-in";
-import { photoLink, photoPath, saveReceipt } from "@/lib/receipts";
+import { photoLink, photoPath, readAgain, saveReceipt } from "@/lib/receipts";
 import { admin, makePerson, makeStore, makeTwoStores, visitor } from "./helpers/stores";
 import { remove, sql } from "./helpers/sql";
 
@@ -292,4 +292,43 @@ test("app code can't write payments either, not even with the secret key", async
   assert.equal((await admin.from("payments").update({ status: "removed" }).eq("id", id)).error?.code, DENIED);
   assert.equal((await admin.from("payments").insert({ id: randomUUID(), store_id: a.id, created_by: a.cashier.id })).error?.code, DENIED);
   assert.equal((await admin.from("payments").delete().eq("id", id)).error?.code, DENIED);
+});
+
+const again = (store: Store, person: Person, paymentId: string, options: Parameters<typeof readAgain>[2] = { standIn: "good" }) =>
+  readAgain(admin, { paymentId, storeId: store.id, userId: person.id }, options);
+
+test("trying again reads the saved photo, and each try counts for the daily limit", async () => {
+  const store = await makeStore();
+  const { id } = await send(store, store.cashier, { standIn: "bad_json" }, undefined, "kept");
+  assert.deepEqual(await again(store, store.cashier, id, { standIn: "limit_reached" }), { reading: null, problem: "rate_limited" });
+  assert.equal((await readsOf(store.id)).ai_reads, 2);
+
+  const { seen, caller } = spy();
+  const outcome = await again(store, store.cashier, id, { caller });
+  assert.equal(outcome?.reading?.amount_centavos, 48000);
+  assert.deepEqual(seen, [photoOf("kept").toString("base64")]);
+  assert.deepEqual((await rowOf(id)).ai_result, outcome?.reading);
+  const { ai_day, ai_reads } = await readsOf(store.id);
+  assert.equal(ai_reads, 3);
+  // It was read, so asking again costs nothing.
+  assert.deepEqual(await again(store, store.cashier, id, { caller }), outcome);
+  assert.equal(seen.length, 1);
+  assert.equal((await readsOf(store.id)).ai_reads, 3);
+
+  const other = await send(store, store.cashier, { standIn: "bad_json" });
+  await setReads(store.id, ai_day!, 200);
+  assert.deepEqual(await again(store, store.cashier, other.id, { caller }), { reading: null, problem: "daily_limit" });
+  assert.equal(seen.length, 1);
+});
+
+test("nobody can try again for someone else, and an unknown id makes no draft", async () => {
+  const { id } = await send(a, a.cashier, { standIn: "bad_json" });
+  const unknown = randomUUID();
+  const { seen, caller } = spy();
+  for (const [store, person, payment] of [[a, a.owner, id], [b, b.cashier, id], [a, a.cashier, unknown]] as const) {
+    assert.equal(await again(store, person, payment, { caller }), null);
+  }
+  assert.equal(seen.length, 0);
+  assert.deepEqual((await admin.from("payments").select("id").eq("id", unknown)).data, []);
+  assert.equal((await rowOf(id)).ai_result, null);
 });

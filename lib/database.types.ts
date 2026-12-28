@@ -92,6 +92,9 @@ isOneToOne: false
 "create_store":
 { Args: { "owner_name": string,"store_name": string }; Returns: string
                            },
+"discard_draft":
+{ Args: { "payment_id": string }; Returns: Database["public"]['Enums']["pay_status"]
+                           },
 "first_use":
 { Args: { "payment_id": string }; Returns: {
               "used_at": string,"used_by": string

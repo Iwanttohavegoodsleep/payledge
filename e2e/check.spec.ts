@@ -40,7 +40,7 @@ test("scan, fix a digit and save: the fixed value is still there after a reload"
   await page.reload();
   await expect(heading(page, "Receipt saved")).toBeVisible();
   await expect(page.getByText("₱1,480.50")).toBeVisible();
-  await expect(page.getByText(/payment received|money received/i)).toHaveCount(0);
+  await expect(page.getByText(/payment received|money received|typed by hand/i)).toHaveCount(0);
   await noSidewaysScroll(page);
 
   // The scan page starts empty for the next customer.
@@ -167,7 +167,7 @@ test("a photo the AI couldn't read can still be typed in", async ({ page }) => {
   expect((await admin().storage.from("receipts").upload(path, jpeg, { contentType: "image/jpeg" })).error).toBeNull();
   expect((await admin().rpc("start_receipt", { payment_id: id, member_id: user, photo_path: path })).error).toBeNull();
   await page.goto(`/scan/${id}`);
-  await expect(heading(page, "Type what the photo shows")).toBeVisible();
+  await expect(heading(page, "This receipt was not read")).toBeVisible();
   await expect(field(page, "Amount in pesos")).toHaveValue("");
   await expect(field(page, "Paid with")).toHaveValue("");
   await field(page, "Amount in pesos").fill("70");
@@ -175,6 +175,7 @@ test("a photo the AI couldn't read can still be typed in", async ({ page }) => {
   await field(page, "Paid with").selectOption("maya");
   await page.getByRole("button", { name: "Save ₱70.00" }).click();
   await expect(heading(page, "Receipt saved")).toBeVisible();
+  await expect(page.getByText("Typed by hand")).toBeVisible();
 });
 
 test("a cashier can't open the first receipt when it is a colleague's", async ({ page, browser }) => {
@@ -201,9 +202,10 @@ test("leaving the check screen forgets what was typed", async ({ page }) => {
   await field(page, "Amount in pesos").fill("");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(alert(page)).toBeVisible();
-  await page.getByRole("link", { name: "Scan again" }).click();
-  await expect(heading(page, "Scan a receipt")).toBeVisible();
+  // As an app does it, without loading the page again.
   await page.goBack();
+  await expect(heading(page, "Scan a receipt")).toBeVisible();
+  await page.goForward();
   await expect(field(page, "Amount in pesos")).toHaveValue("480.00");
   await expect(alert(page)).toHaveCount(0);
 });

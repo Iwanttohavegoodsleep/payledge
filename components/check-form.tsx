@@ -24,6 +24,19 @@ export function CheckForm(props: Props) {
 
 function Form({ action, start, used }: Props) {
   const [values, setValues] = useState(start);
+  // When the photo is read later, fill in what the person did not touch, and keep what they typed.
+  const [filled, setFilled] = useState(start);
+  if ((Object.keys(start) as (keyof Values)[]).some((name) => start[name] !== filled[name])) {
+    setFilled(start);
+    const pick = (name: keyof Values) => (values[name] === filled[name] ? start[name] : values[name]);
+    const provider = pick("provider");
+    setValues({
+      amount: pick("amount"),
+      reference: pick("reference"),
+      provider,
+      name: provider === start.provider ? pick("name") : values.name,
+    });
+  }
   const [state, submit, pending] = useActionState(async (previous: CheckState, form: FormData): Promise<CheckState> => {
     try {
       return await action(previous, form);

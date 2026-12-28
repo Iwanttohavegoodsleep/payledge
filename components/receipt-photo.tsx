@@ -65,8 +65,15 @@ function Picker() {
     const response = await fetch("/api/receipts", { method: "POST", body: form }).catch(() => null);
     if (turn !== newest.current) return;
     setUploading(false);
-    // Also when the AI couldn't read it: the photo is saved, and the next page asks for the values.
-    if (response?.ok) return startOpening(() => router.push(`/scan/${id}`));
+    // Also when the AI couldn't read it: the photo is saved, and the next page says why and asks for the values.
+    if (response?.ok) {
+      const problem = (await response.json().catch(() => null))?.problem;
+      return startOpening(() => {
+        router.push(problem ? `/scan/${id}?problem=${problem}` : `/scan/${id}`);
+        // Or the Back button shows the home page as it was, without this receipt.
+        router.refresh();
+      });
+    }
     setError(
       !response
         ? "Check your connection, then try again."
