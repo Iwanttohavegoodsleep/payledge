@@ -4,9 +4,6 @@ import type { AuthError } from "@supabase/supabase-js";
 import { headers } from "next/headers";
 import type { FormState } from "@/components/auth-form";
 import { authMessage, passwordProblem } from "@/lib/auth/messages";
-import { getUser } from "@/lib/auth/user";
-import { startDemo } from "@/lib/demo-store";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const text = (form: FormData, name: string) => {
@@ -110,22 +107,6 @@ export async function confirmLink(_: FormState, form: FormData): Promise<FormSta
     return { notice: "Your password is saved, but your other devices are still signed in. Reset your password again to sign them out." };
   }
   return { go: "/" };
-}
-
-/** Signs a visitor in to a new demo store of their own. In a demo already, they get a new one, as it was at the start. */
-export async function tryDemo(): Promise<FormState> {
-  const user = await getUser();
-  // Never takes someone out of their own account.
-  if (user && !user.demo) return { go: "/" };
-
-  const login = await startDemo(createAdminClient()).catch((error: Error) => {
-    console.error("The demo did not start:", error.message);
-    return null;
-  });
-  if (login === "busy") return { error: "Many people are trying the demo now. Try again in an hour." };
-  if (!login) return { error: authMessage(undefined) };
-  const { error } = await (await createClient()).auth.signInWithPassword(login);
-  return error ? failed(error) : { go: "/" };
 }
 
 export async function signOut(): Promise<FormState> {

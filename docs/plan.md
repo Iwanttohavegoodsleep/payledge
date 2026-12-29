@@ -56,7 +56,7 @@ Saved / Already used  <-------------------------------------
 - **The phone makes the payment id.** Sending the same photo twice after a bad connection reuses the same row and photo. If the AI had not finished, it reads the saved photo again.
 - Upload uses a route handler, because Server Actions limit bodies to 1 MB by default. Shrunk photos are about 300 KB; the server rejects anything above 4 MB.
 - People see photos through signed URLs that expire after 5 minutes.
-- Photos are deleted after 7 days, and the values stay. `GET /api/cleanup` does it once a day, started by Vercel (`vercel.json`) with `CRON_SECRET`. It also clears old demo stores. A photo can stay up to a day longer, until the next run.
+- Photos are deleted after 7 days, and the values stay. `GET /api/cleanup` does it once a day, started by Vercel (`vercel.json`) with `CRON_SECRET`. A photo can stay up to a day longer, until the next run.
 - The AI is asked at most 25 times a day for each store and 100 for the whole app (`AI_READS_PER_DAY`), so strangers can't run up the bill. The count for the app is in `private.ai_days`, by the day in Manila.
 
 | Entry point | Who | Does |
@@ -67,8 +67,6 @@ Saved / Already used  <-------------------------------------
 | `setArrived`, `removePayment` | owner | tick a payment as arrived, remove a wrong entry |
 | `createStore` | someone without a store | make a store |
 | `inviteCashier` | owner | add a cashier |
-| `tryDemo` | anyone who is signed out, or in a demo | make a demo store and sign in to it |
-| `scanSample` | a visitor in the demo | scan a made-up receipt |
 
 ## Database
 
@@ -89,8 +87,7 @@ create table stores (
   timezone text not null default 'Asia/Manila',
   created_at timestamptz not null default now(),
   ai_day date,                                        -- last day the AI was used, in the store's time zone
-  ai_reads integer not null default 0,                -- photos the AI was asked to read on that day
-  demo boolean not null default false                 -- made for a visitor, deleted after a day
+  ai_reads integer not null default 0                 -- photos the AI was asked to read on that day
 );
 
 create table store_members (            -- user_id as key: one store per person
@@ -164,7 +161,7 @@ create policy read_payments on payments for select to authenticated using (
 A cashier can call Supabase directly from the browser, so status changes go only through database functions that check the caller. Each sets an empty `search_path`, and execute rights are removed from everyone else:
 
 - Signed-in users: `create_store`, `am_i_turned_off`, `list_cashiers` (owners only), `first_use`, `confirm_payment`, `discard_draft`, `set_arrived`, `remove_payment`
-- Server only (secret key): `start_receipt`, `save_extraction`, `ai_limit_reached`, `old_photos`, `forget_deleted_photos`, and for the demo `start_demo`, `scan_demo_receipt`, `clear_old_demos`. A cashier can't forge an AI reading. The secret key can read `payments` but not write to it, so app code can't skip the functions.
+- Server only (secret key): `start_receipt`, `save_extraction`, `ai_limit_reached`, `old_photos`, `forget_deleted_photos`. A cashier can't forge an AI reading. The secret key can read `payments` but not write to it, so app code can't skip the functions.
 - `inviteCashier` also uses the secret key, because creating a login needs it. It checks first that the caller is an active owner, and takes the store from the owner's own row.
 
 The secret key lives in one file, `lib/supabase/admin.ts`, marked `server-only`. Roles come from `store_members`, never from user metadata, which users can edit.
@@ -204,17 +201,9 @@ Known limit: two different banks, or two "other" wallets, that show the same ref
 | Receipt time has no time zone | Read as the store's time zone |
 | Cashier's session expired | Sign in again; saved drafts are still there |
 
-## Demo
-
-"Try the demo" opens a store with made-up receipts, without an account. Visitors scan made-up receipts with stored answers. They can't upload a photo, so nobody's real receipt ends up there and a visit costs nothing.
-
-Each visitor gets a demo store of their own (`stores.demo`), with three logins that nobody knows the password of, and that a visitor can't change. So one visitor can't spoil it for another, also at the same moment. "Start over" makes a new one. The next start, or the daily cleanup, deletes demo stores and logins that are older than a day. More than 100 starts in an hour are refused, and a demo store holds at most 200 receipts.
-
-The receipts and their stored answers are in `lib/demo.ts`. Their pictures come with the app, so nothing is saved in storage: `image_path` is `demo/<payment id>/<picture>.jpg`.
-
 ## Services
 
-- **AI:** Google Gemini, called only from `lib/extract.ts`. Local work, tests and the demo use stored answers. Google may use free-tier content to improve its products, so no real receipts until paid billing is on.
+- **AI:** Google Gemini, called only from `lib/extract.ts`. Local work and tests use stored answers. Google may use free-tier content to improve its products, so no real receipts until paid billing is on.
 - **Sign-in:** links in mail open `/auth/confirm`, which needs a button press, because mail apps open links to scan them. That page also sets the password: anyone can sign up with another person's address, and only the person who got the mail may choose the password that works. Changing it later needs a link from the mail or the current password, because staff share phones. An invite link works for an hour, like the others. After that, the mail for a forgotten password lets the cashier in.
 - **Email:** Mailpit catches all mail locally. Online, sign-up and invites need an SMTP account, because Supabase's own sender only reaches project members.
-- **Hosting:** Vercel and hosted Supabase. The free plans are enough for a demo.
+- **Hosting:** Vercel and hosted Supabase. The free plans are enough for this project.
