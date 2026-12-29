@@ -510,5 +510,32 @@
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
+  },
+
+  // The online project. `supabase config push --remote=<project_id>` sends these, and everything above that they don't replace.
+  "remotes": {
+    "production": {
+      "project_id": "lnucfhvjnhueotflxxmi",
+      "auth": {
+        "site_url": "https://payledge-three.vercel.app",
+        // Links in emails only open these addresses.
+        "additional_redirect_urls": ["https://payledge-three.vercel.app"],
+        "rate_limit": {
+          // For each address, in 5 minutes. All sign-ins reach Supabase from our server, so many people share one.
+          "sign_in_sign_ups": 300,
+          "token_refresh": 1500,
+          "token_verifications": 300
+        },
+        "email": {
+          "max_frequency": "1m"
+        }
+      },
+      "db": {
+        "pooler": {
+          "default_pool_size": 15,
+          "max_client_conn": 200
+        }
+      }
+    }
   }
 }
