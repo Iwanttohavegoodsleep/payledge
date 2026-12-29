@@ -2,9 +2,35 @@
 
 Payledge helps small stores in the Philippines check e-wallet and bank payments. A cashier photographs the customer's receipt, Payledge reads it and blocks a receipt that was already used, and the owner gets a list to search with the day's total.
 
-It is being built. [docs/plan.md](docs/plan.md) says what it will do and how.
+**Try it: https://payledge-app.vercel.app.** Create an account and a store, and scan a made-up receipt.
 
-## What you need
+![The owner's page on a computer: the day's total, sales by hour in a colour for each way to pay, a receipt that was used twice, and the list](docs/pictures/owner.png)
+
+![On a phone: sign in, a cashier's day as a paper receipt, and the owner's page](docs/pictures/phone.png)
+
+The pictures show made-up stores and receipts.
+
+## What it does
+
+- **Cashier:** photographs a receipt. Google's AI reads the amount, the reference number and the bank or wallet. The cashier checks them and saves. If the photo can't be read, they type it in.
+- **Used twice:** a reference number that the store already saved is blocked, also when two phones save it at the same moment.
+- **Owner:** sees the day's total, sales by hour and by cashier, ticks each payment after finding it in their own account, and searches all days by reference number. An open list updates by itself.
+- **Staff:** the owner invites cashiers by email. A cashier sees only their own receipts, and nobody sees another store's.
+- **Privacy:** photos are deleted after 7 days. The values stay.
+
+It can't see a bank account, so it doesn't prove that money arrived. The owner checks that, and ticks it.
+
+[docs/plan.md](docs/plan.md) has the database, access rules and edge cases, and [docs/online.md](docs/online.md) how it runs online.
+
+## Not tested
+
+- Emails and the camera on a real iPhone and a real Android phone
+- A screen reader
+- Many people using it at the same time
+
+## Run it on your computer
+
+You need:
 
 - [Git](https://git-scm.com/downloads)
 - [Node.js](https://nodejs.org/en/download) 22.18 or newer
@@ -94,12 +120,13 @@ Never put real receipts, names, account numbers or keys in the repo, a ticket or
 | `components/` | Buttons, inputs and other parts of pages |
 | `lib/supabase/` | Connections to Supabase |
 | `proxy.ts` | Keeps people signed in |
-| `supabase/` | Local Supabase settings, and later the database changes |
+| `supabase/` | Local Supabase settings, the database changes and the emails |
 | `scripts/` | What the `npm run db:` commands use |
 | `test/unit/` | Tests that need no database |
 | `test/db/` | Tests on the local database |
 | `e2e/` | Browser tests |
 | `docs/plan.md` | Database, access rules, receipt flow and edge cases |
+| `docs/online.md` | How to update the online app and its database |
 | `design.md` | How screens must look |
 | `AGENTS.md` | Rules for people and AI agents |
 | `.claude/skills/` | Step by step guides for AI agents, also useful for people |
