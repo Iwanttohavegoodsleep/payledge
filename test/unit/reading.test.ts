@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { appReadsPerDay } from "@/lib/ai-limit";
 import { extractReceipt, type ReceiptExtraction } from "@/lib/extract";
-import { limitReached, readingMessage, typedByHand } from "@/lib/reading";
+import { readingMessage, typedByHand } from "@/lib/reading";
 
 const good: ReceiptExtraction = {
   is_receipt: true, amount_centavos: 48000, reference_number: "9018", provider: "gcash", provider_name: "GCash", paid_at: null,
@@ -42,14 +43,19 @@ test("an entry is typed by hand when the AI gave no amount or no reference numbe
   assert.ok(!typedByHand({ ...good, provider: null }));
 });
 
-test("the daily limit follows the store's day", () => {
-  const now = new Date("2026-12-28T15:59:00Z"); // 11:59 PM in Manila
-  const reached = (ai_day: string | null, ai_reads: number, time = now) => limitReached({ ai_day, ai_reads }, "Asia/Manila", time);
-  assert.ok(reached("2026-12-28", 200));
-  assert.ok(!reached("2026-12-28", 199));
-  assert.ok(!reached("2026-12-27", 200));
-  assert.ok(!reached(null, 0));
-  assert.ok(!reached("2026-12-28", 200, new Date("2026-12-28T16:00:00Z")));
+test("the whole app gets 100 readings a day, unless it is set", () => {
+  const before = process.env.AI_READS_PER_DAY;
+  const limit = (value: string) => {
+    process.env.AI_READS_PER_DAY = value;
+    return appReadsPerDay();
+  };
+  try {
+    assert.deepEqual(["", " ", "0", "250"].map(limit), [100, 100, 0, 250]);
+    for (const wrong of ["many", "-1", "1.5", "2147483648"]) assert.throws(() => limit(wrong), /whole number/);
+  } finally {
+    if (before === undefined) delete process.env.AI_READS_PER_DAY;
+    else process.env.AI_READS_PER_DAY = before;
+  }
 });
 
 test("the text in a photo picks the stand-in's answer, and an unknown one changes nothing", async () => {

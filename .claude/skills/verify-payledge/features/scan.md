@@ -16,7 +16,7 @@ Without a Gemini key, put `GEMINI_STAND_IN=good` in the shell before `npm run ve
 
 ## Steps
 
-1. Open `/scan`. It says "Scan a receipt", with **Take photo** and **Choose from gallery**.
+1. Open `/scan`. It says "Scan a receipt", with **Take photo**, **Choose from gallery**, and a note on who reads and sees the photo and when it is deleted.
 2. Press **Take photo**. A phone opens its back camera. A computer opens a file window.
 3. Take or pick a photo that was held upright. It shows upright, and the button now says **Take it again**.
 4. Press **Take it again**, and pick another. The new one replaces the old one.
@@ -40,7 +40,7 @@ A photo file that contains the text `stand-in:blurry` gets that answer from the 
 | Not a receipt | "Is this a receipt?" | No |
 | 20 seconds without an answer | "Reading took too long" | Yes |
 | Gemini's own limit | "Too many receipts at once" | Yes |
-| 200 readings in the store today | "No more readings today" | No |
+| 25 readings in the store today, or 100 in all stores | "No more readings today" | No |
 | Anything else | "This receipt was not read" | Yes |
 
 For each one:
@@ -65,7 +65,8 @@ Then leave a receipt without saving. The home page lists it under "Not saved yet
 - The screen says that money was received.
 - A failed reading loses the photo, or leaves someone without a way to go on.
 - An owner finds a cashier's unfinished receipt in their own list.
-- **Read it again** doesn't count for the 200 readings a day (`select ai_reads from stores`).
+- **Read it again** doesn't count for the readings of the day (`select ai_reads from stores`, `select * from private.ai_days`).
+- A photo is still there after 7 days and the daily cleanup, or its receipt lost its values. To try it, set `CRON_SECRET` before the start, and send `GET /api/cleanup` with `Authorization: Bearer <CRON_SECRET>`.
 
 ## Rows
 

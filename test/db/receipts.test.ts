@@ -144,22 +144,22 @@ test("a removed cashier, or someone without a store, gets no draft", async () =>
   assert.deepEqual(await storedPhotos(store.id), []);
 });
 
-test("a store gets 200 readings a day, and drafts are still saved after that", async () => {
+test("a store gets 25 readings a day, and drafts are still saved after that", async () => {
   const store = await makeStore();
   await send(store, store.cashier);
   const { ai_day, ai_reads } = await readsOf(store.id);
   assert.equal(ai_day, new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()));
   assert.equal(ai_reads, 1);
 
-  await setReads(store.id, ai_day!, 197);
+  await setReads(store.id, ai_day!, 22);
   const { seen, caller } = spy();
   const sent = await Promise.all(Array.from({ length: 6 }, () => send(store, store.cashier, { caller })));
   assert.equal(seen.length, 3);
   assert.equal(sent.filter(({ outcome }) => outcome?.problem === "daily_limit").length, 3);
   for (const { id } of sent) assert.equal((await rowOf(id)).status, "draft");
-  assert.deepEqual(await readsOf(store.id), { ai_day, ai_reads: 200 });
+  assert.deepEqual(await readsOf(store.id), { ai_day, ai_reads: 25 });
 
-  await setReads(store.id, "2026-01-01", 200);
+  await setReads(store.id, "2026-01-01", 25);
   assert.equal((await send(store, store.cashier)).outcome?.problem, null);
   assert.deepEqual(await readsOf(store.id), { ai_day, ai_reads: 1 });
 });
@@ -172,9 +172,9 @@ test("the day of the limit follows the store's time zone, and never goes back", 
     await send(store, store.cashier);
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date());
     assert.deepEqual(await readsOf(store.id), { ai_day: today, ai_reads: 1 });
-    await setReads(store.id, "2999-01-01", 50);
+    await setReads(store.id, "2999-01-01", 20);
     await send(store, store.cashier);
-    assert.deepEqual(await readsOf(store.id), { ai_day: "2999-01-01", ai_reads: 51 });
+    assert.deepEqual(await readsOf(store.id), { ai_day: "2999-01-01", ai_reads: 21 });
   }
 });
 
@@ -272,6 +272,9 @@ test("nobody can write payments or photos, or call the server's functions", asyn
       client.from("payments").update({ status: "saved" }).eq("id", id),
       client.from("payments").delete().eq("id", id),
       client.rpc("start_receipt", { payment_id: row.id, member_id: user, photo_path: "x" }),
+      client.rpc("ai_limit_reached", { for_store: a.id, app_limit: 1 }),
+      client.rpc("old_photos", { at_most: 1 }),
+      client.rpc("forget_deleted_photos"),
       client.rpc("save_extraction", { payment_id: id, new_reading: {}, model: "me" }),
     ];
     for (const { error } of await Promise.all(tries)) assert.equal(error?.code, DENIED);
@@ -301,7 +304,7 @@ test("trying again reads the saved photo, and each try counts for the daily limi
   const store = await makeStore();
   const { id } = await send(store, store.cashier, { standIn: "bad_json" }, undefined, "kept");
   assert.deepEqual(await again(store, store.cashier, id, { standIn: "limit_reached" }), { reading: null, problem: "rate_limited" });
-  assert.equal((await readsOf(store.id)).ai_reads, 2);
+  assert.equal((await readsOf(store.id)).ai_reads, 3);
 
   const { seen, caller } = spy();
   const outcome = await again(store, store.cashier, id, { caller });
@@ -309,14 +312,14 @@ test("trying again reads the saved photo, and each try counts for the daily limi
   assert.deepEqual(seen, [photoOf("kept").toString("base64")]);
   assert.deepEqual((await rowOf(id)).ai_result, outcome?.reading);
   const { ai_day, ai_reads } = await readsOf(store.id);
-  assert.equal(ai_reads, 3);
+  assert.equal(ai_reads, 4);
   // It was read, so asking again costs nothing.
   assert.deepEqual(await again(store, store.cashier, id, { caller }), outcome);
   assert.equal(seen.length, 1);
-  assert.equal((await readsOf(store.id)).ai_reads, 3);
+  assert.equal((await readsOf(store.id)).ai_reads, 4);
 
   const other = await send(store, store.cashier, { standIn: "bad_json" });
-  await setReads(store.id, ai_day!, 200);
+  await setReads(store.id, ai_day!, 25);
   assert.deepEqual(await again(store, store.cashier, other.id, { caller }), { reading: null, problem: "daily_limit" });
   assert.equal(seen.length, 1);
 });
@@ -331,4 +334,73 @@ test("nobody can try again for someone else, and an unknown id makes no draft", 
   assert.equal(seen.length, 0);
   assert.deepEqual((await admin.from("payments").select("id").eq("id", unknown)).data, []);
   assert.equal((await rowOf(id)).ai_result, null);
+});
+
+test("all stores together stay under the app's limit, also at once, and one that is refused loses no reading", async () => {
+  const stores = await Promise.all([makeStore(), makeStore(), makeStore()]);
+  const start = (store: Store, app_limit: number) => {
+    const payment_id = randomUUID();
+    return admin.rpc("start_receipt", { payment_id, member_id: store.cashier.id, photo_path: photoPath(store.id, payment_id), app_limit }).single();
+  };
+  const reached = async (app_limit: number) => (await admin.rpc("ai_limit_reached", { for_store: stores[0].id, app_limit })).data;
+  // Other tests read on the same day, so start from what is used now, to the exact number.
+  let used = 50;
+  while (await reached(used)) used += 50;
+  while (!(await reached(used))) used--;
+  const left = 40;
+  const limit = used + left;
+  const answers = await Promise.all(Array.from({ length: 60 }, (_, n) => start(stores[n % 3], limit)));
+  for (const { error, data } of answers) assert.deepEqual([error, data?.is_draft], [null, true]);
+  const read = answers.filter(({ data }) => data!.may_read).length;
+  assert.ok(read > 0 && read <= left, `${read} readings`);
+  assert.equal(await reached(limit), true);
+  assert.equal(await reached(limit + 1000), false);
+  const counts = await Promise.all(stores.map(({ id }) => readsOf(id)));
+  assert.equal(counts.reduce((sum, { ai_reads }) => sum + ai_reads, 0), read);
+});
+
+test("the page knows that a store's readings are used up, by the store's day", async () => {
+  const reachedBy = async (id: string, app_limit = 1_000_000_000) =>
+    (await admin.rpc("ai_limit_reached", { for_store: id, app_limit })).data;
+  for (const timezone of ["Asia/Manila", "Pacific/Kiritimati", "Pacific/Niue"]) {
+    const store = await makeStore();
+    assert.equal((await admin.from("stores").update({ timezone }).eq("id", store.id)).error, null);
+    const day = (time: number) => new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(time);
+    const [today, yesterday] = [day(Date.now()), day(Date.now() - 86_400_000)];
+    assert.equal(await reachedBy(store.id), false);
+    // No app limit at all, also before the first reading of the day.
+    assert.equal(await reachedBy(store.id, 0), true);
+    for (const [ai_day, reads, answer] of [[today, 25, true], [today, 24, false], [yesterday, 25, false]] as const) {
+      await setReads(store.id, ai_day, reads);
+      assert.equal(await reachedBy(store.id), answer, `${timezone} ${ai_day} ${reads}`);
+    }
+  }
+});
+
+test("the second try after a garbled answer counts too, and is not made when the readings are used up", async () => {
+  const store = await makeStore();
+  let calls = 0;
+  const caller: ReceiptModelCaller = async () => {
+    calls++;
+    return "not json";
+  };
+  await send(store, store.cashier, { caller });
+  const { ai_day, ai_reads } = await readsOf(store.id);
+  assert.deepEqual([calls, ai_reads], [2, 2]);
+  await setReads(store.id, ai_day!, 24);
+  assert.equal((await send(store, store.cashier, { caller })).outcome?.problem, "bad_json");
+  assert.deepEqual([calls, (await readsOf(store.id)).ai_reads], [3, 25]);
+});
+
+test("when the whole app used its readings, the photo and the draft are still saved", async () => {
+  const before = process.env.AI_READS_PER_DAY;
+  const { seen, caller } = spy();
+  process.env.AI_READS_PER_DAY = "0";
+  try {
+    const { id, path, outcome } = await send(a, a.cashier, { caller });
+    assert.deepEqual([outcome?.problem, seen.length, (await rowOf(id)).status], ["daily_limit", 0, "draft"]);
+    assert.deepEqual(await storedPhoto(path), photoOf(id));
+  } finally {
+    process.env.AI_READS_PER_DAY = before;
+  }
 });

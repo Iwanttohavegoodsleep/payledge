@@ -94,6 +94,8 @@ export type ExtractReceiptInput = {
 };
 
 export type ExtractReceiptOptions = {
+  /** Asked before the second try, which costs as much as the first. Without it there is always a second try. */
+  mayRetry?: () => Promise<boolean>;
   caller?: ReceiptModelCaller;
   standIn?: StandInScenario;
   model?: string;
@@ -204,6 +206,8 @@ function createGeminiCaller(): { caller: ReceiptModelCaller; model: string } {
         responseMimeType: "application/json",
         responseJsonSchema,
         temperature: 0,
+        // An answer is a few hundred tokens. This stops one that never ends from costing more.
+        maxOutputTokens: 8192,
         abortSignal: signal,
       },
     });
@@ -311,6 +315,7 @@ export async function extractReceipt(
   const imageBase64 = Buffer.from(input.image).toString("base64");
 
   for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0 && options.mayRetry && !(await options.mayRetry())) break;
     const remainingMs = deadline - Date.now();
     const rawText = await runWithDeadline(
       (signal) =>
