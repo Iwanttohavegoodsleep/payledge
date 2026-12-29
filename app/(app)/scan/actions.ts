@@ -1,12 +1,9 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireMember } from "@/lib/auth/member";
 import { readCheck, type CheckState } from "@/lib/check";
-import { demoPath, demoReading, isDemoSample } from "@/lib/demo";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 /** Saves a receipt after a person checked it. The page then shows what became of it. */
@@ -29,25 +26,6 @@ export async function confirmPayment(id: string, _: CheckState, form: FormData):
   }
   refresh();
   return {};
-}
-
-/** Scans one of the made-up receipts of the demo, and gives its id. The answer is stored, so the AI is not asked. */
-export async function scanSample(picture: string): Promise<{ id: string } | { error: string }> {
-  const { userId, store } = await requireMember();
-  if (!store.demo || !isDemoSample(picture)) return { error: "This receipt is only in the demo." };
-  const id = randomUUID();
-  const { error } = await createAdminClient().rpc("scan_demo_receipt", {
-    payment_id: id,
-    member_id: userId,
-    photo_path: demoPath(id, picture),
-    new_reading: demoReading(picture),
-  });
-  if (error?.code === "54000") return { error: "This demo store is full. Press Start over on the home page." };
-  if (error) {
-    console.error("Scanning a demo receipt failed:", error.code);
-    return { error: "We couldn't scan the receipt. Try again in a minute." };
-  }
-  return { id };
 }
 
 /** Puts a draft away, and opens the scan page to take the photo again, or the home page. */

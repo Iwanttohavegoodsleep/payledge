@@ -10,7 +10,6 @@ One short file per feature, so that anyone can find it in the app and check it. 
 - [scan.md](scan.md): take or choose a photo of a receipt, check what the AI read, and save it
 - [duplicates.md](duplicates.md): the warning when a receipt was already used
 - [receipts.md](receipts.md): the day's list and total, search, and ticking or removing a receipt
-- [demo.md](demo.md): a visitor tries the app without an account
 
 ## How to write one
 
