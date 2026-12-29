@@ -65,3 +65,16 @@ test("a run that stops early, or finds a photo it can't delete, still updates th
   await deleteOldPhotos(admin);
   assert.equal(await isStored(second.path), false);
 });
+
+test("the daily run leaves a receipt alone when its photo is already gone", async () => {
+  const store = await makeStore();
+  const id = randomUUID();
+  ok(`insert into public.payments (id, store_id, created_by, captured_at)
+      values ('${id}', '${store.id}', '${store.owner.id}', now() - interval '8 days')`);
+  // xmin changes each time the database writes the row.
+  ok(`do $$ declare written xid; begin
+        select xmin into strict written from public.payments where id = '${id}';
+        perform public.forget_deleted_photos();
+        if written <> (select xmin from public.payments where id = '${id}') then raise exception 'written again'; end if;
+      end $$`);
+});

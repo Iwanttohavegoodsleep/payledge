@@ -19,6 +19,6 @@ create or replace function public.forget_deleted_photos() returns void
 language sql security definer set search_path = ''
 as $$
   update public.payments p set image_path = null
-  where p.captured_at < now() - interval '6 days'
+  where p.captured_at < now() - interval '6 days' and p.image_path is not null
     and not exists (select from storage.objects o where o.bucket_id = 'receipts' and o.name = p.image_path)
 $$;
