@@ -64,9 +64,9 @@ as $$
   select exists (
     select from public.stores s
     where s.id = for_store and s.ai_day >= (now() at time zone s.timezone)::date and s.ai_reads >= 25
-  ) or exists (
-    select from private.ai_days d where d.day = (now() at time zone 'Asia/Manila')::date and d.reads >= app_limit
-  )
+  ) or coalesce(
+    (select d.reads from private.ai_days d where d.day = (now() at time zone 'Asia/Manila')::date), 0
+  ) >= app_limit
 $$;
 
 -- Photos from more than 7 days ago, also those that never got a payment. The app deletes them through the storage
@@ -81,12 +81,13 @@ as $$
 $$;
 
 -- Takes the path off payments whose photo was deleted. It looks at what is really gone, so a job that stopped halfway
--- is finished by the next one. The demo's pictures come with the app and were never in storage.
+-- is finished by the next one. A photo is stored just before its payment, so 6 days here finds each one that
+-- old_photos gave. The demo's pictures come with the app and were never in storage.
 create function public.forget_deleted_photos() returns void
 language sql security definer set search_path = ''
 as $$
   update public.payments p set image_path = null
-  where p.captured_at < now() - interval '7 days' and p.image_path not like 'demo/%'
+  where p.captured_at < now() - interval '6 days' and p.image_path not like 'demo/%'
     and not exists (select from storage.objects o where o.bucket_id = 'receipts' and o.name = p.image_path)
 $$;
 

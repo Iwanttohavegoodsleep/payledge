@@ -62,9 +62,10 @@ async function readDraft(
   admin: Client, { paymentId, storeId, userId }: Draft, photo: Uint8Array | null, options?: ExtractReceiptOptions,
 ): Promise<Outcome | null> {
   const path = photoPath(storeId, paymentId);
-  const started = await admin
-    .rpc("start_receipt", { payment_id: paymentId, member_id: userId, photo_path: path, app_limit: appReadsPerDay() })
-    .single();
+  // Counts a reading, if one is allowed.
+  const start = () =>
+    admin.rpc("start_receipt", { payment_id: paymentId, member_id: userId, photo_path: path, app_limit: appReadsPerDay() }).single();
+  const started = await start();
   if (started.error?.code === "42501") return null;
   if (started.error) throw new Error(`Could not start the receipt: ${started.error.code}`);
   // Saved or discarded before this request.
@@ -80,7 +81,10 @@ async function readDraft(
   }
 
   try {
-    const { extraction, model } = await extractReceipt({ image, mimeType }, options);
+    const { extraction, model } = await extractReceipt({ image, mimeType }, {
+      ...options,
+      mayRetry: async () => (await start()).data?.may_read ?? false,
+    });
     const saved = await admin.rpc("save_extraction", { payment_id: paymentId, new_reading: extraction, model });
     if (saved.error) throw new Error(`Could not save the reading: ${saved.error.code}`);
     // Two requests at once can both read the photo. Both answer with the reading that was kept.

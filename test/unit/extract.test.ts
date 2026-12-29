@@ -65,6 +65,16 @@ test("stand-in bad_json retries once and then throws ExtractError(bad_json)", as
   assert.equal(calls, 2);
 });
 
+test("a second try that is not allowed is not made", async () => {
+  let calls = 0;
+  const caller: ReceiptModelCaller = async () => {
+    calls += 1;
+    return "not json";
+  };
+  await assert.rejects(() => extractReceipt(SAMPLE_IMAGE, { caller, mayRetry: async () => false }), { code: "bad_json" });
+  assert.equal(calls, 1);
+});
+
 test("bad JSON on the first attempt succeeds when the retry returns valid JSON", async () => {
   let calls = 0;
   const good = createGeminiStandIn("good");

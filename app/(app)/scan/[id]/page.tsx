@@ -83,7 +83,7 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
     const actions = <DraftActions id={id} again={again} discard={discardDraft.bind(null, id)} />;
     const used = mine ? await readFirstUse(id, store.timezone) : undefined;
     return (
-      <Screen photo={payment.photo}>
+      <Screen photo={payment.photo} deletedNote={!mine}>
         <div className="grid gap-1.5">
           <h1 className="text-lg font-medium tracking-tight">{heading}</h1>
           <p className="text-muted-foreground">{text}</p>
@@ -120,7 +120,7 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
   const capturedLabel = formatDateTimeInZone(payment.captured_at, store.timezone);
   const owns = status === "saved" && role === "owner";
   return (
-    <Screen photo={payment.photo} photoLast>
+    <Screen photo={payment.photo} photoLast deletedNote>
       {paper && (
         <div className="relative grid place-items-center overflow-hidden rounded-xl bg-muted px-4 py-8">
           {status === "duplicate" && (
@@ -209,7 +209,13 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
 }
 
 /** The photo beside the rest. On phones it is above, or below once there is a result, so the result shows without scrolling. */
-function Screen({ photo, photoLast, children }: { photo: string | null; photoLast?: boolean; children: ReactNode }) {
+function Screen({ photo, photoLast, deletedNote, children }: {
+  photo: string | null;
+  photoLast?: boolean;
+  /** Whether to say so when the photo is gone. */
+  deletedNote?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="grid items-start gap-6 md:grid-cols-2 md:gap-10">
       {photo && (
@@ -219,7 +225,7 @@ function Screen({ photo, photoLast, children }: { photo: string | null; photoLas
       )}
       <div className="grid min-w-0 gap-5">
         {children}
-        {!photo && photoLast && <p className="text-xs text-muted-foreground">The photo was deleted. Photos are kept for 7 days.</p>}
+        {!photo && deletedNote && <p className="text-xs text-muted-foreground">The photo was deleted. Photos are kept for 7 days.</p>}
       </div>
     </div>
   );

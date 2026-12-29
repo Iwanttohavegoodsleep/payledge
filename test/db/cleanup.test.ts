@@ -43,6 +43,29 @@ test("photos go after 7 days and the values stay, also when the last run stopped
   assert.equal((await rowOf(recent.id)).image_path, recent.path);
 });
 
+test("a run that stops early, or finds a photo it can't delete, still updates the receipts and leaves the rest for later", async () => {
+  const store = await makeStore();
+  const [first, second, gone] = [await scan(store), await scan(store), await scan(store)];
+  age(first.path, "900 days");
+  age(second.path, "899 days");
+  age(gone.path, "8 days");
+  assert.equal((await photos.remove([gone.path])).error, null);
+  assert.equal(await deleteOldPhotos(admin, 1, 1), 1);
+  assert.deepEqual([(await rowOf(first.id)).image_path, await isStored(second.path)], [null, true]);
+
+  // Storage that says yes and deletes nothing.
+  const stuck = { rpc: admin.rpc.bind(admin), storage: { from: () => ({ remove: async () => ({ data: [], error: null }) }) } };
+  age(second.path, "899 days");
+  const late = await scan(store);
+  age(late.path, "8 days");
+  assert.equal((await photos.remove([late.path])).error, null);
+  await assert.rejects(deleteOldPhotos(stuck as unknown as typeof admin), /still there/);
+  assert.equal((await rowOf(late.id)).image_path, null);
+  assert.equal((await rowOf(second.id)).image_path, second.path);
+  await deleteOldPhotos(admin);
+  assert.equal(await isStored(second.path), false);
+});
+
 test("the pictures of the demo stay", async () => {
   const store = await makeStore();
   const id = randomUUID();

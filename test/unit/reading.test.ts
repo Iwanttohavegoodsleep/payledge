@@ -50,8 +50,8 @@ test("the whole app gets 100 readings a day, unless it is set", () => {
     return appReadsPerDay();
   };
   try {
-    assert.deepEqual(["", "0", "250"].map(limit), [100, 0, 250]);
-    for (const wrong of ["many", "-1", "1.5"]) assert.throws(() => limit(wrong), /whole number/);
+    assert.deepEqual(["", " ", "0", "250"].map(limit), [100, 100, 0, 250]);
+    for (const wrong of ["many", "-1", "1.5", "2147483648"]) assert.throws(() => limit(wrong), /whole number/);
   } finally {
     if (before === undefined) delete process.env.AI_READS_PER_DAY;
     else process.env.AI_READS_PER_DAY = before;

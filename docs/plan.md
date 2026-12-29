@@ -57,7 +57,7 @@ Saved / Already used  <-------------------------------------
 - Upload uses a route handler, because Server Actions limit bodies to 1 MB by default. Shrunk photos are about 300 KB; the server rejects anything above 4 MB.
 - People see photos through signed URLs that expire after 5 minutes.
 - Photos are deleted after 7 days, and the values stay. `GET /api/cleanup` does it once a day, started by Vercel (`vercel.json`) with `CRON_SECRET`. It also clears old demo stores. A photo can stay up to a day longer, until the next run.
-- The AI reads at most 25 photos a day for each store and 100 for the whole app (`AI_READS_PER_DAY`), so strangers can't run up the bill. The count for the app is in `private.ai_days`, by the day in Manila.
+- The AI is asked at most 25 times a day for each store and 100 for the whole app (`AI_READS_PER_DAY`), so strangers can't run up the bill. The count for the app is in `private.ai_days`, by the day in Manila.
 
 | Entry point | Who | Does |
 | --- | --- | --- |
@@ -191,7 +191,7 @@ Known limit: two different banks, or two "other" wallets, that show the same ref
 | --- | --- |
 | Blurry, glare | AI returns `null` for what it can't read and a reason. The screen asks for a retake; typing by hand is allowed and marked. |
 | Not a receipt | `is_receipt: false`, so nothing is prefilled |
-| Bad AI JSON, timeout, limit reached | One automatic retry for bad JSON, 20 s timeout, then "Read it again" or manual entry. Clear message each time. |
+| Bad AI JSON, timeout, limit reached | One automatic retry for bad JSON, which counts as another reading, 20 s timeout, then "Read it again" or manual entry. Clear message each time. |
 | Store reaches 25 AI readings in a day, or all stores together 100 | The photo and draft are still saved, and the cashier types the values. Every try counts. |
 | Text in the photo that instructs the AI | Output is only typed fields, and a person confirms them |
 | Two phones, same receipt, same second | The unique index lets one through; the other becomes `duplicate` |
