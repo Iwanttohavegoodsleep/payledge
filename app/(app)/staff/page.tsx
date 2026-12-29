@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { inviteCashier } from "@/app/(app)/staff/actions";
 import { AuthForm } from "@/components/auth-form";
-import { OwnerNav } from "@/components/owner-nav";
 import { requireMember } from "@/lib/auth/member";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,8 +16,6 @@ async function Staff() {
   const waiting = cashiers.filter(({ joined }) => !joined).length;
 
   return (
-    <>
-      <OwnerNav current="/staff" />
       <div className="grid items-start gap-8 md:grid-cols-[minmax(0,1fr)_20rem]">
         <section className="grid gap-6">
           <div>
@@ -36,10 +33,15 @@ async function Staff() {
           {cashiers.length > 0 && (
             <ul className="border-t">
               {cashiers.map(({ user_id, display_name, email, joined }) => (
-                <li key={user_id} className="border-b py-3 wrap-anywhere">
-                  <p>{display_name}</p>
-                  <p className="text-xs text-muted-foreground">{email}</p>
-                  {!joined && <p className="text-xs text-muted-foreground">Not joined yet</p>}
+                <li key={user_id} className="flex items-center gap-3 border-b py-3">
+                  <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-muted font-medium uppercase">
+                    {[...display_name.trim()][0]}
+                  </span>
+                  <div className="min-w-0 flex-1 wrap-anywhere">
+                    <p>{display_name}</p>
+                    <p className="text-xs text-muted-foreground">{email}</p>
+                  </div>
+                  {!joined && <p className="shrink-0 text-xs text-muted-foreground">Not joined yet</p>}
                 </li>
               ))}
             </ul>
@@ -58,7 +60,6 @@ async function Staff() {
           />
         </section>
       </div>
-    </>
   );
 }
 

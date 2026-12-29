@@ -9,6 +9,8 @@ type Props = {
   arrived: boolean;
   setArrived: (arrived: boolean) => Promise<OwnerActionState>;
   remove: () => Promise<OwnerActionState>;
+  /** Without its own grey panel, for a place that is one already. */
+  bare?: boolean;
 };
 
 /** What only the owner can do with a saved receipt. Starts again when the page is left, because staff share phones. */
@@ -18,11 +20,13 @@ export function OwnerReceiptActions(props: Props) {
   return <Actions key={visit} {...props} />;
 }
 
-function Actions({ arrived, setArrived, remove }: Props) {
+function Actions({ arrived, setArrived, remove, bare }: Props) {
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [question, setQuestion] = useState<"" | "open" | "closed">("");
   const questionId = useId();
+  // In a panel of another section, its heading is one level lower.
+  const Heading = bare ? "h3" : "h2";
 
   function run(action: () => Promise<OwnerActionState>) {
     setError("");
@@ -43,7 +47,7 @@ function Actions({ arrived, setArrived, remove }: Props) {
   }
 
   return (
-    <div className="grid gap-3 rounded-xl bg-muted p-4">
+    <div className={`grid gap-3 ${bare ? "" : "rounded-xl bg-muted p-4"}`}>
       {/* Always here, because screen readers only read out changes in a place they already know. */}
       <p role="status" className="sr-only">
         {busy ? "One moment" : ""}
@@ -71,7 +75,7 @@ function Actions({ arrived, setArrived, remove }: Props) {
       ) : (
         <>
           <div className="grid gap-1">
-            <h2 className="font-medium">{arrived ? "This payment arrived" : "Did this payment arrive?"}</h2>
+            <Heading className="font-medium">{arrived ? "This payment arrived" : "Did this payment arrive?"}</Heading>
             <p className="text-muted-foreground">
               {arrived
                 ? "You ticked it after looking in your own account. Untick it if that was a mistake."

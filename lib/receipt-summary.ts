@@ -1,5 +1,6 @@
 import { needsName, paidWith, type Provider } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
+import { payOrder } from "@/lib/pay-colors";
 import { typedByHand } from "@/lib/reading";
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -139,6 +140,7 @@ export function receiptLabels(
 }
 
 export type ProviderTotal = {
+  provider: Provider;
   label: string;
   total: number;
   arrived: number;
@@ -159,6 +161,8 @@ export type HourBar = {
   /** What to write under the bar. Empty for some of them when there are many. */
   label: string;
   total: number;
+  /** The same total by way to pay, without the empty ones. */
+  parts: { provider: Provider; total: number }[];
   heightPct: number;
 };
 
@@ -179,7 +183,7 @@ export function summarizeDay(
   // One person writes "BPI" and another "bpi".
   const providerMap = new Map<string, ProviderTotal>();
   const cashierMap = new Map<string, CashierTotal>();
-  const hourMap = new Map<number, number>();
+  const hourMap = new Map<number, Map<Provider, number>>();
 
   for (const p of saved) {
     const amt = p.amount_centavos!;
@@ -188,7 +192,7 @@ export function summarizeDay(
 
     const pLabel = p.provider ? paidWith(p.provider, p.provider_name) : "Other";
     const key = pLabel.trim().toLowerCase();
-    const prov = providerMap.get(key) ?? { label: pLabel, total: 0, arrived: 0, count: 0 };
+    const prov = providerMap.get(key) ?? { provider: p.provider ?? "other", label: pLabel, total: 0, arrived: 0, count: 0 };
     prov.total += amt;
     if (p.arrived_at) prov.arrived += amt;
     prov.count += 1;
@@ -201,7 +205,10 @@ export function summarizeDay(
     cashierMap.set(p.created_by, cash);
 
     const h = hourInZone(p.captured_at, timeZone);
-    hourMap.set(h, (hourMap.get(h) ?? 0) + amt);
+    const inHour = hourMap.get(h) ?? new Map<Provider, number>();
+    const kind = p.provider ?? "other";
+    inHour.set(kind, (inHour.get(kind) ?? 0) + amt);
+    hourMap.set(h, inHour);
   }
 
   const byProvider = [...providerMap.values()].sort((a, b) => b.total - a.total || a.label.localeCompare(b.label));
@@ -212,12 +219,14 @@ export function summarizeDay(
     const hours = [...hourMap.keys()];
     const minH = Math.min(...hours);
     const maxH = Math.max(...hours);
-    const maxVal = Math.max(...hourMap.values());
+    const sum = (parts?: Map<Provider, number>) => [...(parts?.values() ?? [])].reduce((all, amount) => all + amount, 0);
+    const maxVal = Math.max(...[...hourMap.values()].map(sum));
     // At most 8 labels fit on a phone.
     const step = Math.ceil((maxH - minH + 1) / 8);
     byHour = Array.from({ length: maxH - minH + 1 }, (_, i) => {
       const hour = minH + i;
-      const total = hourMap.get(hour) ?? 0;
+      const inHour = hourMap.get(hour);
+      const total = sum(inHour);
       // AM or PM only on the first label of each.
       const first = i === 0 || (hour >= 12 && hour - step < 12);
       return {
@@ -225,7 +234,11 @@ export function summarizeDay(
         name: hourName(hour),
         label: i % step ? "" : first ? hourName(hour) : twelve(hour),
         total,
-        heightPct: total > 0 ? Math.max(12, Math.round((total / maxVal) * 100)) : 0,
+        parts: payOrder.flatMap((provider) => {
+          const part = inHour?.get(provider);
+          return part ? [{ provider, total: part }] : [];
+        }),
+        heightPct: total > 0 ? Math.max(4, Math.round((total / maxVal) * 100)) : 0,
       };
     });
   }

@@ -114,7 +114,7 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
 
   const used = status === "duplicate" ? await readFirstUse(id, store.timezone) : undefined;
   const paper = provider && amount && reference && (
-    <ReceiptPaper paidWith={paidWith(provider, payment.provider_name)} amount={toPesos(amount)} reference={reference} />
+    <ReceiptPaper provider={provider} paidWith={paidWith(provider, payment.provider_name)} amount={toPesos(amount)} reference={reference} />
   );
   const labels = receiptLabels(payment);
   const capturedLabel = formatDateTimeInZone(payment.captured_at, store.timezone);
@@ -217,7 +217,7 @@ function Screen({ photo, photoLast, deletedNote, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="grid items-start gap-6 md:grid-cols-2 md:gap-10">
+    <div className={photo ? "grid items-start gap-6 md:grid-cols-2 md:gap-10" : "mx-auto grid w-full max-w-md grid-cols-1"}>
       {photo && (
         <div className={`min-w-0 md:sticky md:top-6 ${photoLast ? "max-md:order-last" : ""}`}>
           <ZoomPhoto key={String(photoLast)} src={photo} />
