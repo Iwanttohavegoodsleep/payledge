@@ -4,7 +4,7 @@ The locked look. Every screen shares it. Change it on purpose, in its own PR. It
 
 The idea: **receipt paper on a quiet white page.** Every payment is a small torn receipt. The day's total is one long receipt.
 
-Open [docs/design/cashier.html](docs/design/cashier.html) and [docs/design/owner.html](docs/design/owner.html) in a browser to see it. They are drawings with made-up data: copy the look, not the code. Loading and empty screens are not drawn yet.
+Open [docs/design/cashier.html](docs/design/cashier.html) and [docs/design/owner.html](docs/design/owner.html) in a browser to see it. They are drawings with made-up data: copy the look, not the code. They are from before the colours for ways to pay. Loading and empty screens are not drawn.
 
 ## System
 
@@ -15,7 +15,7 @@ Open [docs/design/cashier.html](docs/design/cashier.html) and [docs/design/owner
 
 ## Colour
 
-`app/globals.css` is the source of truth. Use the Tailwind names, never a raw colour. Everything is black, white or grey, except two colours that always mean something.
+`app/globals.css` is the source of truth. Use the Tailwind names, never a raw colour. Buttons, text and panels are black, white or grey. Colour always means something: how a customer paid, a problem, or arrived.
 
 | Name | Value | For |
 | --- | --- | --- |
@@ -23,12 +23,17 @@ Open [docs/design/cashier.html](docs/design/cashier.html) and [docs/design/owner
 | `canvas` | `#efeff1` | behind the page on wide screens |
 | `muted`, `secondary` | `#f5f5f6` | panels, the selected row, quiet buttons |
 | `border` | `#ebebed` | thin lines |
-| `faint` | `#c9c9ce` | dashed lines, the print on tiny receipts |
-| `bar` | `#dfdfe3` | bars in sales by hour |
+| `faint` | `#c9c9ce` | dashed lines, the print on an empty receipt |
 | `foreground`, `primary` | `#18181a` | text, the main button |
 | `muted-foreground` | `#6b6b72` | labels, times |
 | `destructive` | `#b4442c` | a problem: reused, or not readable |
 | `success` | `#2f7d57` | arrived |
+| `--pay-gcash` | `#1d5fd1` | GCash |
+| `--pay-maya` | `#19b39a` | Maya |
+| `--pay-bank` | `#eb9a12` | banks |
+| `--pay-other` | `#a8327f` | other wallets |
+
+The four `--pay` colours are for marks: a dot, a bar, the print on a tiny receipt. Never for text, and always with the name beside it. `lib/pay-colors.ts` gives them. They were tested as a set for people who are colour blind, so don't change one alone. No grey blocks where data belongs: they look like a page that is still loading.
 
 There is no camera screen: **Take photo** opens the phone's own camera.
 
@@ -46,8 +51,10 @@ One family: Geist. Money uses `tabular-nums`.
 - Receipts have a torn bottom edge: the `torn` class. Put the shadow on a wrapper, because the edge cuts it off.
 - Buttons are pills. The quiet button is `secondary` on white and `outline` on a grey panel, where `secondary` would vanish. Panels have 20 px corners (`rounded-xl`), small fields 12 px (`rounded-lg`).
 - Space separates things first, then a grey panel, then a thin line. No box inside a box.
-- Cashier: the main action sits at the bottom, within thumb reach. Scan is a round camera button. Anything tappable is at least 44 px.
-- Owner: the day's total, sales by hour, then what to check, each beside its receipt and its decision.
+- Cashier: the main action sits at the bottom, within thumb reach. Scan is a round camera button. An owner has it beside the search instead, so it never covers a decision. Anything tappable is at least 44 px.
+- Owner: the day's total, sales by hour, then what to check, each beside its receipt and its decision. After a decision the next receipt waits for a tap, or a double tap would decide that one too.
+- Wide screens: one white page on `canvas`, with the pages and the account in one bar at the top.
+- Sales by hour: thin bars, the amount above, a legend below. With sales in only one hour, a sentence instead.
 
 ## States
 

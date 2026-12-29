@@ -3,7 +3,7 @@
 import { Search, X } from "lucide-react";
 import Link from "next/link";
 import { useId, useLayoutEffect, useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 type Props = {
@@ -26,7 +26,6 @@ function Form({ query, day }: Props) {
     <form action="/" method="get" role="search" className="flex flex-wrap items-center gap-2">
       {day && <input type="hidden" name="day" value={day} />}
       <div className="relative min-w-0 flex-1">
-        <Search aria-hidden className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" />
         <label htmlFor={id} className="sr-only">
           Search by reference number
         </label>
@@ -38,14 +37,18 @@ function Form({ query, day }: Props) {
           placeholder="Search reference number"
           autoComplete="off"
           spellCheck={false}
-          className="pl-9 tabular-nums"
+          className="rounded-full border-transparent bg-muted pr-4 pl-11 tabular-nums"
         />
+        <button
+          type="submit"
+          aria-label="Search"
+          className="absolute inset-y-0 left-0 grid w-11 place-items-center rounded-full text-muted-foreground transition-colors duration-[140ms] hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+        >
+          <Search aria-hidden className="size-4" />
+        </button>
       </div>
-      <Button type="submit" variant="secondary" size="lg">
-        Search
-      </Button>
       {query && (
-        <Link href={day ? `/?day=${day}` : "/"} className={buttonVariants({ variant: "ghost", size: "lg" })}>
+        <Link href={day ? `/?day=${day}` : "/"} className={buttonVariants({ variant: "ghost" })}>
           <X aria-hidden />
           Clear
         </Link>

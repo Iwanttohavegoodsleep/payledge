@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ReceiptThumb } from "@/components/receipt-paper";
 import { needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
@@ -18,7 +19,7 @@ export async function Unfinished({ userId, timezone }: { userId: string; timezon
   if (data.length === 0) return null;
   return (
     <section aria-labelledby="unfinished" className="grid gap-2">
-      <h2 id="unfinished" className="font-medium">
+      <h2 id="unfinished" className="text-lg font-medium tracking-tight">
         Not saved yet
       </h2>
       <ul className="grid gap-2">
@@ -28,9 +29,10 @@ export async function Unfinished({ userId, timezone }: { userId: string; timezon
             <li key={id}>
               <Link
                 href={`/scan/${id}`}
-                className="flex min-h-14 items-center justify-between gap-4 rounded-xl bg-muted px-4 py-3 transition-colors duration-[140ms] hover:bg-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+                className="flex min-h-14 items-center gap-3 rounded-xl bg-muted px-4 py-3 transition-colors duration-[140ms] hover:bg-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
               >
-                <span className="min-w-0">
+                <ReceiptThumb provider={reading?.provider ?? null} />
+                <span className="min-w-0 flex-1">
                   <span className="block wrap-anywhere">
                     {reading?.provider ? paidWith(reading.provider, needsName(reading.provider) ? reading.provider_name : null) : "Receipt"}
                   </span>

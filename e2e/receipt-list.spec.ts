@@ -48,14 +48,14 @@ async function createPerson(store_id: string) {
 test("a new store has an empty list, and other days can be opened", async ({ page }) => {
   await signInNew(page, (id) => join(id, true, "owner"));
   await expect(page.getByTestId("day-total")).toHaveText("₱0.00");
-  await expect(page.getByText("No receipts saved today yet. Scan a receipt to add one.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No receipts yet today" })).toBeVisible();
   await page.getByRole("link", { name: "Day before" }).click();
-  await expect(page.getByText("No receipts were saved on this day.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No receipts on this day" })).toBeVisible();
   await page.getByRole("link", { name: "Next day" }).click();
-  await expect(page.getByText("No receipts saved today yet. Scan a receipt to add one.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No receipts yet today" })).toBeVisible();
   for (const day of ["0100-01-01", "2026-02-30", "2999-01-01", "x"]) {
     await page.goto(`/?day=${day}`);
-    await expect(page.getByText("No receipts saved today yet. Scan a receipt to add one.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No receipts yet today" })).toBeVisible();
   }
   await page.goto("/?q=---");
   await expect(heading(page, "Made-up Store")).toBeVisible();
@@ -67,7 +67,7 @@ test("the search keeps the day, and coming back to the list shows what others sa
   const owner = await signInNew(page, (id) => join(id, true, "owner"));
   const { data } = await admin().from("store_members").select("store_id").eq("user_id", owner).single();
   await page.getByRole("link", { name: "Day before" }).click();
-  await expect(page.getByText("No receipts were saved on this day.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No receipts on this day" })).toBeVisible();
   const before = page.url();
   const search = page.getByLabel("Search by reference number");
   await search.fill("nothing like it");
@@ -91,7 +91,7 @@ test("the search keeps the day, and coming back to the list shows what others sa
   expect(saved.data).toBe("saved");
   await page.goBack();
   await expect(page.getByTestId("day-total")).toHaveText("₱70.00");
-  await expect(page.getByRole("img", { name: /^Sales by hour: \d+ [AP]M ₱70\.00$/ })).toBeVisible();
+  await expect(page.getByText(/^All of it came in at \d+ [AP]M\./)).toBeVisible();
   await expect(search).toHaveValue("");
 });
 
@@ -108,9 +108,9 @@ test("on a day open from 5 AM to 10 PM, no bar covers the next one", async ({ pa
     expect(sql(`update public.payments set captured_at = '2026-01-05T${time}:00+08:00' where id = '${id}'`)).toBe("");
   }
   await page.goto("/?day=2026-01-05");
-  const chart = page.getByRole("img", { name: "Sales by hour: 5 AM ₱70.00, 10 PM ₱70.00" });
+  const chart = page.getByRole("img", { name: "Sales by hour: 5 AM ₱70.00: Maya ₱70.00; 10 PM ₱70.00: Maya ₱70.00" });
   await expect(chart).toBeVisible();
-  const boxes = await chart.locator(".bg-bar").evaluateAll((bars) =>
+  const boxes = await chart.locator("[data-bar]").evaluateAll((bars) =>
     bars.map((bar) => bar.getBoundingClientRect()).map(({ left, right }) => ({ left, right })),
   );
   expect(boxes).toHaveLength(18);
@@ -173,10 +173,10 @@ test("owner sees daily total, provider/cashier breakdown, duplicates, search, ti
   await page.getByRole("button", { name: "Save ₱750.00" }).click();
   await expect(heading(page, "Receipt saved")).toBeVisible();
 
-  // 4. Owner home page shows total ₱1,250.00 (500 + 750; duplicate excluded), BPI & GCash, Leo, and Used twice section.
+  // 4. Owner home page shows total ₱1,250.00 (500 + 750; duplicate excluded), BPI & GCash, Leo, and the one that was used twice.
   await page.goto("/");
   await expect(page.getByTestId("day-total")).toHaveText("₱1,250.00");
-  await expect(page.getByRole("heading", { name: "Used twice" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This receipt was used twice" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How people paid" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "By cashier" })).toBeVisible();
   await expect(page.getByText("BPI").first()).toBeVisible();
@@ -189,6 +189,7 @@ test("owner sees daily total, provider/cashier breakdown, duplicates, search, ti
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByRole("heading", { name: /matching receipt/ })).toBeVisible();
   await expect(page.getByText(ref1).first()).toBeVisible();
+  await noSidewaysScroll(page);
 
   // 6. Owner opens p1 detail: sees Edited label, ticks arrived, unticks arrived, then removes it.
   await page.goto(`/scan/${p1}`);

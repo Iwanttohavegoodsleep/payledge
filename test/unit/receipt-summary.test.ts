@@ -167,6 +167,9 @@ test("summarizeDay counts only saved entries and groups by provider name, cashie
     ],
   );
   assert.equal(summary.byHour[0].hour, 9);
+  assert.deepEqual(summary.byHour.map(({ parts }) => parts), [
+    [{ provider: "gcash", total: 48000 }], [], [], [], [{ provider: "bank", total: 150000 }],
+  ]);
   assert.equal(summary.byHour[summary.byHour.length - 1].hour, 13);
 });
 
