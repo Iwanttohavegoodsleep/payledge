@@ -2,9 +2,11 @@
 
 ## What it does
 
-The owner sees the day's saved receipts, total, sales by hour, totals by provider/app and cashier, and duplicates shown apart beside their first entry. They can search by reference number across all days, open any receipt to see its photo and labels ("Edited", "Typed by hand"), tick/untick whether the payment arrived, or remove a wrong entry to free its reference number.
+The owner sees the day's saved receipts, total, sales by hour, totals by provider/app and cashier, and what is left to check: payments that are not ticked yet, and receipts that were used twice. They can search by reference number across all days, open any receipt to see its photo and labels ("Edited", "Typed by hand"), tick/untick whether the payment arrived, or remove a wrong entry to free its reference number.
 
-A cashier sees the same list with only their own receipts and total, without the tick and remove buttons.
+A cashier sees their own receipts and the day's total on a paper receipt, without the chart, "Check these" and the tick and remove buttons.
+
+The list loads again by itself every 15 seconds while it is open.
 
 ## Start from
 
@@ -17,8 +19,8 @@ Sign in and open `/`. Use **Day before** / **Next day** to switch days, or the s
 ## Steps
 
 1. On `/` as the owner, check the big total at the top: it equals the sum of `saved` receipts for that day (duplicates, drafts, and removed entries are not counted).
-2. Check **Sales by hour**, **How people paid** (GCash, Maya, and each bank/other wallet by name), and **By cashier**.
-3. Check **Used twice**: any duplicate saved that day appears apart, beside its first entry, with links to both.
+2. Check **Sales by hour** (a chart once there are sales in two different hours), **How people paid** (GCash, Maya, and each bank/other wallet by name), and **By cashier**.
+3. Look at **Check these**: used-twice receipts come first, then payments that are not ticked, at most 5 at a time. Choose one, and its receipt shows with **It arrived** and **Remove**, or with **See the first one**. After **It arrived** it leaves the list, and "That one is done. Choose the next receipt." shows.
 4. Type a reference number into **Search reference number** using different spaces or dashes, and press **Search**. Matching receipts appear across all days.
 5. Open a receipt from the list (`/scan/<id>`). Confirm its photo, cashier/time, and **Edited** or **Typed by hand** label when applicable.
 6. Press **It arrived**. Reload: the green arrived badge and **Untick** button stay. Press **Untick** to clear it.

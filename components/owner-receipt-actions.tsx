@@ -9,6 +9,8 @@ type Props = {
   arrived: boolean;
   setArrived: (arrived: boolean) => Promise<OwnerActionState>;
   remove: () => Promise<OwnerActionState>;
+  /** Without its own grey panel, for a place that is one already. */
+  bare?: boolean;
 };
 
 /** What only the owner can do with a saved receipt. Starts again when the page is left, because staff share phones. */
@@ -18,7 +20,7 @@ export function OwnerReceiptActions(props: Props) {
   return <Actions key={visit} {...props} />;
 }
 
-function Actions({ arrived, setArrived, remove }: Props) {
+function Actions({ arrived, setArrived, remove, bare }: Props) {
   const [busy, start] = useTransition();
   const [error, setError] = useState("");
   const [question, setQuestion] = useState<"" | "open" | "closed">("");
@@ -43,7 +45,7 @@ function Actions({ arrived, setArrived, remove }: Props) {
   }
 
   return (
-    <div className="grid gap-3 rounded-xl bg-muted p-4">
+    <div className={`grid gap-3 ${bare ? "" : "rounded-xl bg-muted p-4"}`}>
       {/* Always here, because screen readers only read out changes in a place they already know. */}
       <p role="status" className="sr-only">
         {busy ? "One moment" : ""}

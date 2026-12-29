@@ -14,7 +14,6 @@
   --text-xs: 0.78125rem;
   --color-canvas: var(--canvas);
   --color-faint: var(--faint);
-  --color-bar: var(--bar);
   --color-success: var(--success);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-background: var(--background);
@@ -68,7 +67,10 @@
   --border: #ebebed;
   --input: #8a8a92;
   --faint: #c9c9ce;
-  --bar: #dfdfe3;
+  --pay-gcash: #1d5fd1;
+  --pay-maya: #19b39a;
+  --pay-bank: #eb9a12;
+  --pay-other: #a8327f;
   --ring: #18181a;
   --radius: 0.75rem;
 }
