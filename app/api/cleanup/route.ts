@@ -12,15 +12,10 @@ export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || !timingSafeEqual(hash(sent), hash(`Bearer ${secret}`))) return new Response(null, { status: 401 });
 
-  const admin = createAdminClient();
-  // One that fails must not stop the other.
-  const [photos, demos] = await Promise.allSettled([
-    deleteOldPhotos(admin),
-    admin.rpc("clear_old_demos").then(({ error }) => {
-      if (error) throw new Error(`Could not clear old demos: ${error.code}`);
-    }),
-  ]);
-  const failed = [photos, demos].filter((result) => result.status === "rejected");
-  for (const { reason } of failed) console.error("The daily cleanup failed:", reason);
-  return Response.json({ photos: photos.status === "fulfilled" ? photos.value : null }, { status: failed.length ? 500 : 200 });
+  try {
+    return Response.json({ photos: await deleteOldPhotos(createAdminClient()) });
+  } catch (error) {
+    console.error("The daily cleanup failed:", error);
+    return Response.json({ photos: null }, { status: 500 });
+  }
 }

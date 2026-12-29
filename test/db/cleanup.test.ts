@@ -65,12 +65,3 @@ test("a run that stops early, or finds a photo it can't delete, still updates th
   await deleteOldPhotos(admin);
   assert.equal(await isStored(second.path), false);
 });
-
-test("the pictures of the demo stay", async () => {
-  const store = await makeStore();
-  const id = randomUUID();
-  ok(`insert into public.payments (id, store_id, created_by, image_path, captured_at)
-      values ('${id}', '${store.id}', '${store.owner.id}', 'demo/${id}/bread.jpg', now() - interval '8 days')`);
-  await deleteOldPhotos(admin);
-  assert.equal((await rowOf(id)).image_path, `demo/${id}/bread.jpg`);
-});

@@ -39,13 +39,8 @@ test("after 7 days the photo is gone, and the receipt can still be saved and see
   const id = page.url().match(/scan\/([\w-]+)/)![1];
   const { data } = await admin().from("payments").select("image_path").eq("id", id).single();
   age(data!.image_path!);
-  const old = { name: "Old demo", demo: true, created_at: "2026-01-01T00:00:00Z" };
-  const demo = await admin().from("stores").insert(old).select("id").single();
-  expect(demo.error).toBeNull();
   expect((await page.request.get(job, allowed)).status()).toBe(200);
   expect((await admin().storage.from("receipts").exists(data!.image_path!)).data).toBe(false);
-
-  expect((await admin().from("stores").select("id").eq("id", demo.data!.id)).data).toEqual([]);
 
   // One that the AI never read can't be read any more either.
   const { data: read } = await admin().from("payments").select("ai_result").eq("id", id).single();
