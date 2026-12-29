@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { deleteOldPhotos } from "@/lib/cleanup";
+import { photoPath, saveReceipt } from "@/lib/receipts";
+import { admin, makeStore } from "./helpers/stores";
+import { sql } from "./helpers/sql";
+
+const photo = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+const photos = admin.storage.from("receipts");
+const isStored = async (path: string) => (await photos.exists(path)).data;
+const ok = (query: string) => assert.equal(sql(query), "");
+const age = (path: string, time: string) =>
+  ok(`update storage.objects set created_at = now() - interval '${time}' where name = '${path}';
+      update public.payments set captured_at = now() - interval '${time}' where image_path = '${path}'`);
+
+async function scan({ id: storeId, cashier }: Awaited<ReturnType<typeof makeStore>>) {
+  const id = randomUUID();
+  await saveReceipt(admin, { paymentId: id, storeId, userId: cashier.id, photo }, { standIn: "good" });
+  return { id, path: photoPath(storeId, id) };
+}
+const rowOf = async (id: string) => (await admin.from("payments").select().eq("id", id).single()).data!;
+
+test("photos go after 7 days and the values stay, also when the last run stopped halfway", async () => {
+  const store = await makeStore();
+  const [old, halfway, recent] = [await scan(store), await scan(store), await scan(store)];
+  ok(`update public.payments set status = 'saved', provider = 'gcash', amount_centavos = 7000, reference_number = 'A1' where id = '${old.id}'`);
+  // A photo whose payment was never made.
+  const orphan = photoPath(store.id, randomUUID());
+  assert.equal((await photos.upload(orphan, photo, { contentType: "image/jpeg" })).error, null);
+  for (const path of [old.path, halfway.path, orphan]) age(path, "7 days 1 hour");
+  age(recent.path, "6 days 23 hours");
+  // The photo was deleted, but its payment still names it.
+  assert.equal((await photos.remove([halfway.path])).error, null);
+  const before = await rowOf(old.id);
+
+  // One at a time, so it also has to go round.
+  assert.ok((await deleteOldPhotos(admin, 1, 1000)) >= 2);
+  for (const path of [old.path, orphan]) assert.equal(await isStored(path), false);
+  assert.deepEqual(await rowOf(old.id), { ...before, image_path: null });
+  assert.equal((await rowOf(halfway.id)).image_path, null);
+  assert.equal(await isStored(recent.path), true);
+  assert.equal((await rowOf(recent.id)).image_path, recent.path);
+});
+
+test("the pictures of the demo stay", async () => {
+  const store = await makeStore();
+  const id = randomUUID();
+  ok(`insert into public.payments (id, store_id, created_by, image_path, captured_at)
+      values ('${id}', '${store.id}', '${store.owner.id}', 'demo/${id}/bread.jpg', now() - interval '8 days')`);
+  await deleteOldPhotos(admin);
+  assert.equal((await rowOf(id)).image_path, `demo/${id}/bread.jpg`);
+});

@@ -80,11 +80,11 @@ test("reading again fails, and then works", async ({ page }) => {
   await expect(page).toHaveURL(`/scan/${id}`);
 });
 
-test("after 200 readings the values can still be typed", async ({ page }) => {
+test("after 25 readings the values can still be typed", async ({ page }) => {
   const user = await asCashier(page);
   const { data } = await admin().from("store_members").select("store_id").eq("user_id", user).single();
   // A day that never ends, so that midnight can't start the count again.
-  expect((await admin().from("stores").update({ ai_day: "2999-01-01", ai_reads: 200 }).eq("id", data!.store_id)).error).toBeNull();
+  expect((await admin().from("stores").update({ ai_day: "2999-01-01", ai_reads: 25 }).eq("id", data!.store_id)).error).toBeNull();
   await scan(page, "good");
   await expect(heading(page, "No more readings today")).toBeVisible();
   await expect(button(page, "Read it again")).toHaveCount(0);

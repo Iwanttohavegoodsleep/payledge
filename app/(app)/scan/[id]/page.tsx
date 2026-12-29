@@ -12,13 +12,15 @@ import { ReceiptPaper } from "@/components/receipt-paper";
 import { ResultHeading } from "@/components/result-heading";
 import { buttonVariants } from "@/components/ui/button";
 import { ZoomPhoto } from "@/components/zoom-photo";
+import { appReadsPerDay } from "@/lib/ai-limit";
 import { requireMember } from "@/lib/auth/member";
 import { needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
-import { limitReached, readingMessage } from "@/lib/reading";
+import { photoDeleted, readingMessage } from "@/lib/reading";
 import { formatDateTimeInZone, receiptLabels } from "@/lib/receipt-summary";
 import { photoLink } from "@/lib/receipts";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { when } from "@/lib/when";
 
@@ -56,10 +58,10 @@ async function readFirstUse(id: string, timezone: string) {
 }
 
 /** The problem in the address, but the daily limit as it is now: the address may be from yesterday, or not say it. */
-async function whyNotRead(problem: unknown, store: { id: string; timezone: string }) {
-  const { data, error } = await (await createClient()).from("stores").select("ai_day, ai_reads").eq("id", store.id).single();
+async function whyNotRead(problem: unknown, storeId: string) {
+  const { data, error } = await createAdminClient().rpc("ai_limit_reached", { for_store: storeId, app_limit: appReadsPerDay() });
   if (error) throw new Error(`Could not read the daily limit: ${error.code}`);
-  if (limitReached(data, store.timezone)) return "daily_limit";
+  if (data) return "daily_limit";
   return problem === "daily_limit" ? undefined : problem;
 }
 
@@ -74,7 +76,9 @@ async function Receipt({ params, searchParams }: PageProps<"/scan/[id]">) {
     const name = (reading?.provider && needsName(reading.provider) && reading.provider_name) || "";
     const mine = payment.created_by === userId;
     const { heading, text, again, ready } = mine
-      ? readingMessage(reading, reading ? undefined : await whyNotRead((await searchParams).problem, store))
+      ? payment.photo
+        ? readingMessage(reading, reading ? undefined : await whyNotRead((await searchParams).problem, store.id))
+        : photoDeleted
       : { heading: "Not checked yet", text: "The person who took this photo still has to check and save it." };
     const actions = <DraftActions id={id} again={again} discard={discardDraft.bind(null, id)} />;
     const used = mine ? await readFirstUse(id, store.timezone) : undefined;
@@ -213,7 +217,10 @@ function Screen({ photo, photoLast, children }: { photo: string | null; photoLas
           <ZoomPhoto key={String(photoLast)} src={photo} />
         </div>
       )}
-      <div className="grid min-w-0 gap-5">{children}</div>
+      <div className="grid min-w-0 gap-5">
+        {children}
+        {!photo && photoLast && <p className="text-xs text-muted-foreground">The photo was deleted. Photos are kept for 7 days.</p>}
+      </div>
     </div>
   );
 }

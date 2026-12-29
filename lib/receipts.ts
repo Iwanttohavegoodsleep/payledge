@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { appReadsPerDay } from "@/lib/ai-limit";
 import type { Database } from "@/lib/database.types";
 import { demoPictureUrl } from "@/lib/demo";
 import { ExtractError, extractReceipt, type ExtractErrorCode, type ExtractReceiptOptions, type ReceiptExtraction } from "@/lib/extract";
@@ -61,7 +62,9 @@ async function readDraft(
   admin: Client, { paymentId, storeId, userId }: Draft, photo: Uint8Array | null, options?: ExtractReceiptOptions,
 ): Promise<Outcome | null> {
   const path = photoPath(storeId, paymentId);
-  const started = await admin.rpc("start_receipt", { payment_id: paymentId, member_id: userId, photo_path: path }).single();
+  const started = await admin
+    .rpc("start_receipt", { payment_id: paymentId, member_id: userId, photo_path: path, app_limit: appReadsPerDay() })
+    .single();
   if (started.error?.code === "42501") return null;
   if (started.error) throw new Error(`Could not start the receipt: ${started.error.code}`);
   // Saved or discarded before this request.

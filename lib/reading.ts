@@ -13,7 +13,7 @@ const typed = "If you type it in, the owner sees that it was typed by hand.";
 export function readingMessage(reading: ReceiptExtraction | undefined, problem?: unknown): Message {
   if (!reading) {
     if (problem === "daily_limit") {
-      return { heading: "No more readings today", text: "The photo is saved, but your store has used all its readings for today. Type what it shows." };
+      return { heading: "No more readings today", text: "The photo is saved, but the readings for today are used up. Type what it shows." };
     }
     if (problem === "timeout") {
       return { heading: "Reading took too long", text: "The photo is saved. Read it again, or type what it shows.", again: true };
@@ -39,12 +39,11 @@ export function readingMessage(reading: ReceiptExtraction | undefined, problem?:
   return { heading: "Same as the photo?", text: "Compare each value with the photo, and fix what is wrong.", ready: true };
 }
 
+/** For a draft that nobody finished before its photo was deleted. */
+export const photoDeleted: Message = {
+  heading: "The photo was deleted",
+  text: "Photos are kept for 7 days. If you still have the receipt, check the values and save. If not, discard this one.",
+};
+
 /** Whether a person had to type the amount or the reference number, because the AI couldn't read it. */
 export const typedByHand = (reading: ReceiptExtraction | undefined) => !reading?.amount_centavos || !reading.reference_number;
-
-/** Whether the store used its 200 readings for today, by the same rule as start_receipt in the database. */
-export function limitReached({ ai_day, ai_reads }: { ai_day: string | null; ai_reads: number }, timeZone: string, now = new Date()) {
-  // Written as 2026-12-28, like the day in the database.
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  return ai_day !== null && ai_day >= today && ai_reads >= 200;
-}

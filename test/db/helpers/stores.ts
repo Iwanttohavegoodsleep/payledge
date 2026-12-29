@@ -7,6 +7,9 @@ import { supabaseEnv } from "@/lib/supabase/env";
 const { url, key } = supabaseEnv();
 if (!["localhost", "127.0.0.1"].includes(new URL(url).hostname)) throw new Error("These tests only run on the local database.");
 
+// Running the tests often must not use up the limit of the day.
+process.env.AI_READS_PER_DAY = "1000000";
+
 export const admin = createAdminClient();
 
 /** Not signed in. */

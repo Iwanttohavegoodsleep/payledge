@@ -123,6 +123,10 @@ function Picker() {
           <Picture aria-hidden />
           Choose from gallery
         </Button>
+        <p className="pt-1 text-center text-xs text-pretty text-muted-foreground">
+          Google&apos;s AI reads the photo. Only you and the store&apos;s owner can see it here, and it is deleted after 7 days. Cover names
+          and account numbers if you can.
+        </p>
       </div>
     </div>
   );

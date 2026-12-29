@@ -83,7 +83,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "am_i_turned_off":
+            "ai_limit_reached":
+{ Args: { "app_limit": number,"for_store": string }; Returns: boolean
+                           },
+"am_i_turned_off":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "clear_old_demos":
@@ -103,10 +106,16 @@ isOneToOne: false
               "used_at": string,"used_by": string
             }[]
                            },
+"forget_deleted_photos":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "list_cashiers":
 { Args: Record<PropertyKey, never>; Returns: {
               "display_name": string,"email": string,"joined": boolean,"user_id": string
             }[]
+                           },
+"old_photos":
+{ Args: { "at_most": number }; Returns: string[]
                            },
 "remove_payment":
 { Args: { "payment_id": string }; Returns: Database["public"]['Enums']["pay_status"]
@@ -124,7 +133,7 @@ isOneToOne: false
 { Args: { "hourly_limit": number,"people": Json,"receipts": Json,"store_name": string }; Returns: string
                            },
 "start_receipt":
-{ Args: { "member_id": string,"payment_id": string,"photo_path": string }; Returns: {
+{ Args: { "app_limit"?: number,"member_id": string,"payment_id": string,"photo_path": string }; Returns: {
               "is_draft": boolean,"may_read": boolean,"reading": Json
             }[]
                            }
