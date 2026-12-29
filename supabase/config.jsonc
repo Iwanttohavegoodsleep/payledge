@@ -517,9 +517,9 @@
     "production": {
       "project_id": "lnucfhvjnhueotflxxmi",
       "auth": {
-        "site_url": "https://payledge-three.vercel.app",
+        "site_url": "https://payledge-app.vercel.app",
         // Links in emails only open these addresses.
-        "additional_redirect_urls": ["https://payledge-three.vercel.app"],
+        "additional_redirect_urls": ["https://payledge-app.vercel.app"],
         "rate_limit": {
           // For each address, in 5 minutes. All sign-ins reach Supabase from our server, so many people share one.
           "sign_in_sign_ups": 300,
