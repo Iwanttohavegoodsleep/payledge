@@ -34,3 +34,24 @@ test("an open list shows what others save, and a lost connection changes nothing
   await expect(total).toHaveText("₱140.00");
   await expect(search).toHaveValue("half typed");
 });
+
+test("signed out or turned off meanwhile, an open list goes to the right page without an error", async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.clock.install();
+  const owner = await signInNew(page, (id) => join(id, true, "owner"));
+  await expect(page.getByTestId("day-total")).toBeVisible();
+
+  expect(sql(`update public.store_members set active = false where user_id = '${owner}'`)).toBe("");
+  await page.clock.fastForward(16_000);
+  await page.waitForURL("**/setup");
+  expect(sql(`update public.store_members set active = true where user_id = '${owner}'`)).toBe("");
+  await page.goto("/");
+  await expect(page.getByTestId("day-total")).toBeVisible();
+
+  await context.clearCookies();
+  await page.clock.fastForward(16_000);
+  await page.waitForURL("**/sign-in");
+  await expect(heading(page, "Sign in")).toBeVisible();
+  expect(errors).toEqual([]);
+});
