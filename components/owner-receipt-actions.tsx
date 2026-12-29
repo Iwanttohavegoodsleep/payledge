@@ -25,6 +25,8 @@ function Actions({ arrived, setArrived, remove, bare }: Props) {
   const [error, setError] = useState("");
   const [question, setQuestion] = useState<"" | "open" | "closed">("");
   const questionId = useId();
+  // In a panel of another section, its heading is one level lower.
+  const Heading = bare ? "h3" : "h2";
 
   function run(action: () => Promise<OwnerActionState>) {
     setError("");
@@ -73,7 +75,7 @@ function Actions({ arrived, setArrived, remove, bare }: Props) {
       ) : (
         <>
           <div className="grid gap-1">
-            <h2 className="font-medium">{arrived ? "This payment arrived" : "Did this payment arrive?"}</h2>
+            <Heading className="font-medium">{arrived ? "This payment arrived" : "Did this payment arrive?"}</Heading>
             <p className="text-muted-foreground">
               {arrived
                 ? "You ticked it after looking in your own account. Untick it if that was a mistake."

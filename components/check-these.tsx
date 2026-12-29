@@ -22,9 +22,18 @@ export type ToCheck = {
 
 /** What the owner still has to look at, each beside its receipt and its decision. */
 export function CheckThese({ items, more }: { items: ToCheck[]; more: number }) {
-  const [chosen, setChosen] = useState(items[0]?.id);
+  const [chosen, setChosen] = useState<string | undefined>(items[0]?.id);
+  const [finished, setFinished] = useState(false);
+  // The list can also change by itself, because other phones save receipts too.
+  if (items.length === 0 && chosen) {
+    setChosen(undefined);
+    setFinished(true);
+  } else if (items.length > 0 && !chosen) {
+    setChosen(items[0].id);
+    setFinished(false);
+  }
   const item = items.find(({ id }) => id === chosen);
-  if (items.length === 0) return null;
+  if (items.length === 0) return finished ? <Done>All done. Every payment here is checked.</Done> : null;
 
   return (
     <section aria-labelledby="check-heading" className="grid gap-3 md:grid-cols-2 md:gap-8 lg:grid-cols-[2fr_3fr]">
@@ -57,13 +66,13 @@ export function CheckThese({ items, more }: { items: ToCheck[]; more: number }) 
         </ul>
         {more > 0 && <p className="text-xs text-muted-foreground">And {more} more. They show here when these are done.</p>}
       </div>
-      {item ? <Chosen key={item.id} item={item} /> : <Next />}
+      {item ? <Chosen key={item.id} item={item} /> : <Done>That one is done. Choose the next receipt.</Done>}
     </section>
   );
 }
 
 /** Instead of the next receipt, or the second tap of a double tap would tick that one too. */
-function Next() {
+function Done({ children }: { children: string }) {
   const text = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     // The button that was pressed is gone. Never takes the focus from something else, such as the search.
@@ -72,7 +81,7 @@ function Next() {
   return (
     <div className="grid min-h-40 place-items-center rounded-xl bg-muted p-5 text-center text-muted-foreground">
       <p ref={text} tabIndex={-1} className="focus-visible:outline-none">
-        That one is done. Choose the next receipt.
+        {children}
       </p>
     </div>
   );
@@ -93,9 +102,10 @@ function Chosen({ item }: { item: ToCheck }) {
         )}
         <Link
           href={`/scan/${id}`}
-          aria-label="Open this receipt"
           className={`rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${twice ? "relative translate-x-4 translate-y-1 rotate-3" : ""}`}
         >
+          {/* Not a label, because that would hide the reference number from screen readers. */}
+          <span className="sr-only">Open this receipt</span>
           {paper(saved)}
         </Link>
       </div>

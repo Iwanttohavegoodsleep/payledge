@@ -20,7 +20,7 @@ Sign in and open `/`. Use **Day before** / **Next day** to switch days, or the s
 
 1. On `/` as the owner, check the big total at the top: it equals the sum of `saved` receipts for that day (duplicates, drafts, and removed entries are not counted).
 2. Check **Sales by hour** (a chart once there are sales in two different hours), **How people paid** (GCash, Maya, and each bank/other wallet by name), and **By cashier**.
-3. Look at **Check these**: used-twice receipts come first, then payments that are not ticked, at most 5 at a time. Choose one, and its receipt shows with **It arrived** and **Remove**, or with **See the first one**. After **It arrived** it leaves the list, and "That one is done. Choose the next receipt." shows.
+3. Look at **Check these**: used-twice receipts come first, then at most 5 payments that are not ticked. Choose one, and its receipt shows with **It arrived** and **Remove**, or with **See the first one**. After **It arrived** it leaves the list, and "That one is done. Choose the next receipt." shows.
 4. Type a reference number into **Search reference number** using different spaces or dashes, and press **Search**. Matching receipts appear across all days.
 5. Open a receipt from the list (`/scan/<id>`). Confirm its photo, cashier/time, and **Edited** or **Typed by hand** label when applicable.
 6. Press **It arrived**. Reload: the green arrived badge and **Untick** button stay. Press **Untick** to clear it.

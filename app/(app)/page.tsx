@@ -77,7 +77,12 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
         <KeepFresh />
         <div className="mb-6 grid grid-cols-1 gap-6">
           <h1 className="text-lg font-medium tracking-tight wrap-anywhere">{store.name}</h1>
-          <ReceiptSearch query={query} day={dayInAddress} />
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <ReceiptSearch query={query} day={dayInAddress} />
+            </div>
+            {owner && <ScanLink />}
+          </div>
           <section className="grid grid-cols-1 gap-3">
             <h2 className="text-base font-medium">
               {results.length === 1
@@ -136,8 +141,10 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
 
   const nameOf = (userId: string) => cashierNames[userId] ?? "Cashier";
   // The newest used-twice receipts first, then the payments that wait longest.
-  const waiting = owner ? [...summary.duplicates, ...summary.saved.filter((p) => !p.arrived_at).reverse()] : [];
-  const toCheck = waiting.slice(0, checkLimit).flatMap((p): ToCheck[] => {
+  const notTicked = owner ? summary.saved.filter((p) => !p.arrived_at).reverse() : [];
+  // Only the payments have a limit. A used-twice receipt can't be ticked away, so a few would block the rest for good.
+  const waiting = owner ? [...summary.duplicates, ...notTicked.slice(0, checkLimit)] : [];
+  const toCheck = waiting.flatMap((p): ToCheck[] => {
     if (!p.provider || !p.amount_centavos) return [];
     const first = p.duplicate_of ? firstMap.get(p.duplicate_of) : undefined;
     return [
@@ -165,7 +172,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
     <section aria-labelledby="latest-receipts-heading" className="grid grid-cols-1 content-start gap-2">
       <h2 id="latest-receipts-heading" className="text-lg font-medium tracking-tight">
         {owner ? "Receipts" : "My receipts"}{" "}
-        <span className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">{summary.saved.length}</span>
+        <span className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">{payments.length}</span>
       </h2>
       <ul className="grid grid-cols-1 gap-1">
         {payments.map((item) => (
@@ -259,11 +266,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
             <div className="justify-self-end max-md:hidden">{days}</div>
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1 md:w-72">{search}</div>
-              {/* Not the round button of a cashier: it would cover the buttons of the receipt to check. */}
-              <Link href="/scan" className={buttonVariants({ className: "max-md:w-14 max-md:px-0" })}>
-                <Camera aria-hidden className="max-md:size-5" />
-                <span className="max-md:sr-only">Scan a receipt</span>
-              </Link>
+              <ScanLink />
             </div>
           </div>
         </div>
@@ -273,7 +276,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
           <>
             <SalesByHour bars={summary.byHour} />
             {/* Another day starts with its own first receipt. */}
-            <CheckThese key={day} items={toCheck} more={waiting.length - toCheck.length} />
+            <CheckThese key={day} items={toCheck} more={Math.max(0, notTicked.length - checkLimit)} />
             <div className="grid gap-9 md:grid-cols-2 md:gap-8">
               {receipts}
               <div className="grid content-start gap-9">
@@ -399,6 +402,16 @@ function ReceiptRow({
         </span>
       </Link>
     </li>
+  );
+}
+
+/** For the owner. The round button of a cashier would cover the buttons of the receipt to check. */
+function ScanLink() {
+  return (
+    <Link href="/scan" className={buttonVariants({ className: "max-md:w-14 max-md:px-0" })}>
+      <Camera aria-hidden className="max-md:size-5" />
+      <span className="max-md:sr-only">Scan a receipt</span>
+    </Link>
   );
 }
 

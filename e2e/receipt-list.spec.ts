@@ -108,7 +108,7 @@ test("on a day open from 5 AM to 10 PM, no bar covers the next one", async ({ pa
     expect(sql(`update public.payments set captured_at = '2026-01-05T${time}:00+08:00' where id = '${id}'`)).toBe("");
   }
   await page.goto("/?day=2026-01-05");
-  const chart = page.getByRole("img", { name: "Sales by hour: 5 AM ₱70.00, 10 PM ₱70.00" });
+  const chart = page.getByRole("img", { name: "Sales by hour: 5 AM ₱70.00: GCash ₱70.00; 10 PM ₱70.00: GCash ₱70.00" });
   await expect(chart).toBeVisible();
   const boxes = await chart.locator("[data-bar]").evaluateAll((bars) =>
     bars.map((bar) => bar.getBoundingClientRect()).map(({ left, right }) => ({ left, right })),
