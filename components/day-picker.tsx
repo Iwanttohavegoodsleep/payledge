@@ -30,14 +30,14 @@ export function DayPicker({ day, today }: Props) {
     setOpenedOn(day);
     setOpen(false);
   }
-  const arrow = buttonVariants({ variant: "ghost", size: "icon" });
+  const arrow = buttonVariants({ variant: "ghost", size: "icon", className: "md:hover:bg-background" });
   return (
-    <div className="flex items-center whitespace-nowrap -mr-3">
+    <div className="flex items-center whitespace-nowrap max-md:-mr-3">
       <Link href={linkTo(shiftDay(day, -1), today)} aria-label="Day before" className={arrow}>
         <ChevronLeft aria-hidden className="size-5" />
       </Link>
       <Popover.Root open={open} onOpenChange={setOpen}>
-        <Popover.Trigger render={<Button variant="secondary" className="px-3.5 font-normal tabular-nums" />}>
+        <Popover.Trigger render={<Button variant="secondary" className="px-3.5 font-normal tabular-nums md:bg-background md:aria-expanded:bg-background" />}>
           <CalendarDays aria-hidden className="text-muted-foreground" />
           <span className="sr-only">Choose a day, now </span>
           {day === today ? formatDayLabel(day).replace(/^\w+/, "Today") : dayName(day, today)}

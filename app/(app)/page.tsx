@@ -1,6 +1,6 @@
 import { Camera, Check } from "lucide-react";
 import Link from "next/link";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { CheckThese, type ToCheck } from "@/components/check-these";
 import { DayPicker } from "@/components/day-picker";
 import { KeepFresh } from "@/components/keep-fresh";
@@ -8,12 +8,13 @@ import { BlankPaper, PayDot, ReceiptThumb } from "@/components/receipt-paper";
 import { ReceiptSearch } from "@/components/receipt-search";
 import { SalesByHour } from "@/components/sales-by-hour";
 import { buttonVariants } from "@/components/ui/button";
+import { card } from "@/components/sheet";
+import { ShowAll } from "@/components/show-all";
 import { Unfinished } from "@/components/unfinished";
 import { requireMember } from "@/lib/auth/member";
 import { paidWith } from "@/lib/check";
 import { readDay, summaryColumns } from "@/lib/day-receipts";
 import { toPesos } from "@/lib/money";
-import { payColor } from "@/lib/pay-colors";
 import { formatDayLabel, isValidDay } from "@/lib/calendar";
 import {
   dayBoundsUtc,
@@ -58,6 +59,8 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   const query = firstParam(params.q);
   const refKey = normalizeReferenceKey(query);
 
+  const storeName = <h1 className="min-w-0 text-lg font-medium tracking-tight wrap-anywhere">{store.name}</h1>;
+
   if (query) {
     const matches = refKey
       ? await supabase
@@ -74,28 +77,25 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
     return (
       <>
         <KeepFresh />
-        <div className="mb-6 grid grid-cols-1 gap-6">
-          <h1 className="text-lg font-medium tracking-tight wrap-anywhere">{store.name}</h1>
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <ReceiptSearch query={query} day={dayInAddress} />
-            </div>
-            {owner && <ScanLink />}
+        <div className="grid grid-cols-1 gap-6">
+          <div className="flex min-h-11 items-center justify-between gap-4">
+            {storeName}
+            <ScanLink phone={owner} />
           </div>
-          <section className="grid grid-cols-1 gap-3">
-            <h2 className="text-base font-medium">
+          <section aria-labelledby="receipts-heading" className={`grid grid-cols-1 gap-3 ${card}`}>
+            <ListHead search={<ReceiptSearch query={query} day={dayInAddress} />}>
               {results.length === 1
                 ? "1 matching receipt"
                 : results.length === searchLimit
                   ? `The newest ${searchLimit} matching receipts`
                   : `${results.length} matching receipts`}
-            </h2>
+            </ListHead>
             {results.length === 0 ? (
               <p className="rounded-xl bg-muted p-6 text-muted-foreground">
                 No receipts match &ldquo;{query}&rdquo;. Check the reference number and try again.
               </p>
             ) : (
-              <ul className="grid grid-cols-1 gap-1">
+              <ul className="grid grid-cols-1 divide-y">
                 {results.map((item) => (
                   <ReceiptRow
                     key={item.id}
@@ -168,78 +168,84 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   });
 
   const receipts = (
-    <section aria-labelledby="latest-receipts-heading" className="grid grid-cols-1 content-start gap-2">
-      <h2 id="latest-receipts-heading" className="text-lg font-medium tracking-tight">
+    <section aria-labelledby="receipts-heading" className={`grid grid-cols-1 content-start gap-3 ${card}`}>
+      <ListHead search={<ReceiptSearch query="" day={dayInAddress} />}>
         {owner ? "Receipts" : "My receipts"}{" "}
         <span className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">{payments.length}</span>
-      </h2>
-      <ul className="grid grid-cols-1 gap-1">
-        {payments.map((item) => (
-          <ReceiptRow
-            key={item.id}
-            payment={item}
-            cashierName={owner ? nameOf(item.created_by) : undefined}
-            timeLabel={formatTimeInZone(item.captured_at, timeZone)}
-          />
-        ))}
-      </ul>
+      </ListHead>
+      {payments.length === 0 ? (
+        <div className="grid justify-items-center gap-5 rounded-xl bg-muted px-5 py-10 text-center">
+          <BlankPaper />
+          <div className="grid gap-1">
+            <h3 className="text-lg font-medium tracking-tight">{isToday ? "No receipts yet today" : "No receipts on this day"}</h3>
+            {isToday && (
+              <p className="max-w-72 text-muted-foreground">
+                {owner ? "What you and your cashiers save shows up here." : "When a customer pays, take a photo of the receipt."}
+              </p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <ShowAll
+          key={day}
+          rows={payments.map((item) => (
+            <ReceiptRow
+              key={item.id}
+              payment={item}
+              cashierName={owner ? nameOf(item.created_by) : undefined}
+              timeLabel={formatTimeInZone(item.captured_at, timeZone)}
+            />
+          ))}
+        />
+      )}
     </section>
   );
   const days = <DayPicker day={day} today={today} />;
-  const search = <ReceiptSearch query="" day={dayInAddress} />;
   const unfinished = <Unfinished userId={userId} timezone={store.timezone} />;
-  const empty = payments.length === 0 && (
-    <section className="grid justify-items-center gap-5 rounded-xl bg-muted px-5 py-10 text-center">
-      <BlankPaper />
-      <div className="grid gap-1">
-        <h2 className="text-lg font-medium tracking-tight">{isToday ? "No receipts yet today" : "No receipts on this day"}</h2>
-        {isToday && (
-          <p className="max-w-72 text-muted-foreground">
-            {owner ? "What you and your cashiers save shows up here." : "When a customer pays, take a photo of the receipt."}
-          </p>
-        )}
-      </div>
-    </section>
-  );
 
   if (!owner) {
     return (
       <>
         <KeepFresh />
-        <div className="mx-auto mb-6 grid w-full max-w-xl gap-6">
+        <div className="grid gap-6">
           <div className="flex flex-wrap items-center justify-between gap-x-4">
-            <h1 className="text-lg font-medium tracking-tight wrap-anywhere">{store.name}</h1>
-            {days}
+            {storeName}
+            <div className="flex items-center gap-5">
+              {days}
+              <ScanLink phone={false} />
+            </div>
           </div>
-          {unfinished}
-          {empty || (
-            <>
-              <section aria-label="Total of the day" className="grid justify-items-center rounded-xl bg-muted px-5 pt-6 pb-8">
-                <div className="w-full max-w-xs drop-shadow-lg">
-                  <div className="torn rounded-t-lg bg-background px-5 pt-5 pb-7">
-                    <p className="text-center font-medium wrap-anywhere">{name}</p>
-                    <p className="mb-3 text-center text-xs text-muted-foreground">{formatDayLabel(day)}</p>
-                    <dl>
-                      {summary.byProvider.map((prov) => (
-                        <div key={prov.label} className="flex justify-between gap-4 py-1 tabular-nums">
-                          <dt className="min-w-0 wrap-anywhere">
-                            <PayDot provider={prov.provider} /> {prov.label}
-                          </dt>
-                          <dd>{toPesos(prov.total)}</dd>
+          <Board
+            numbersFirst
+            work={unfinished}
+            list={receipts}
+            numbers={
+              payments.length > 0 && (
+                <section aria-label="Total of the day" className="grid justify-items-center max-md:rounded-xl max-md:bg-muted max-md:px-5 max-md:pt-6 max-md:pb-8">
+                  <div className="w-full max-w-sm drop-shadow-lg">
+                    <div className="torn rounded-t-lg bg-background px-5 pt-5 pb-7">
+                      <p className="text-center font-medium wrap-anywhere">{name}</p>
+                      <p className="mb-3 text-center text-xs text-muted-foreground">{formatDayLabel(day)}</p>
+                      <dl>
+                        {summary.byProvider.map((prov) => (
+                          <div key={prov.label} className="flex justify-between gap-4 py-1 tabular-nums">
+                            <dt className="min-w-0 wrap-anywhere">
+                              <PayDot provider={prov.provider} /> {prov.label}
+                            </dt>
+                            <dd>{toPesos(prov.total)}</dd>
+                          </div>
+                        ))}
+                        <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-dashed border-faint pt-3 text-xl font-medium tracking-tight tabular-nums">
+                          <dt>Total</dt>
+                          <dd data-testid="day-total">{toPesos(summary.dayTotal)}</dd>
                         </div>
-                      ))}
-                      <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-dashed border-faint pt-3 text-xl font-medium tracking-tight tabular-nums">
-                        <dt>Total</dt>
-                        <dd data-testid="day-total">{toPesos(summary.dayTotal)}</dd>
-                      </div>
-                    </dl>
+                      </dl>
+                    </div>
                   </div>
-                </div>
-              </section>
-              {receipts}
-            </>
-          )}
-          {search}
+                </section>
+              )
+            }
+          />
         </div>
         <ScanFab />
       </>
@@ -249,85 +255,119 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   return (
     <>
       <KeepFresh />
-      <div className="mb-6 grid gap-9">
-        <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_auto] md:gap-8">
-          <div className="grid content-start gap-1">
-            <div className="flex flex-wrap items-center justify-between gap-x-4">
-              <h1 className="text-lg font-medium tracking-tight wrap-anywhere">{store.name}</h1>
-              <div className="md:hidden">{days}</div>
-            </div>
+      <div className="grid gap-10 md:gap-7">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 max-md:col-span-2 md:contents">
+            <div className="md:col-start-1 md:row-start-1">{storeName}</div>
+            <div className="md:col-start-2 md:row-start-2">{days}</div>
+          </div>
+          <div className="min-w-0 md:col-start-1 md:row-start-2">
             <p className="total" data-testid="day-total">
               {toPesos(summary.dayTotal)}
             </p>
             <p className="text-muted-foreground wrap-anywhere">{subtitle}</p>
           </div>
-          <div className="grid content-start gap-3">
-            <div className="justify-self-end max-md:hidden">{days}</div>
-            <div className="flex items-start gap-2">
-              <div className="min-w-0 flex-1 md:w-72">{search}</div>
-              <ScanLink />
-            </div>
+          <div className="md:col-start-3 md:row-start-2">
+            <ScanLink phone />
           </div>
         </div>
 
-        {unfinished}
-        {empty || (
-          <>
-            <SalesByHour bars={summary.byHour} />
-            {/* Another day starts with its own first receipt. */}
-            <CheckThese key={day} items={toCheck} more={Math.max(0, notTicked.length - checkLimit)} />
-            <div className="grid gap-9 md:grid-cols-2 md:gap-8">
-              {receipts}
-              <div className="grid content-start gap-9">
-                {summary.byProvider.length > 0 && (
-                  <section aria-labelledby="how-paid-heading" className="grid gap-3">
+        <Board
+          work={
+            <>
+              {unfinished}
+              {/* Another day starts with its own first receipt. */}
+              <CheckThese key={day} items={toCheck} more={Math.max(0, notTicked.length - checkLimit)} />
+            </>
+          }
+          list={receipts}
+          numbers={
+            summary.saved.length > 0 && (
+              <>
+                <div className={`grid gap-6 ${card}`}>
+                  <SalesByHour bars={summary.byHour} />
+                  <section aria-labelledby="how-paid-heading" className="grid gap-2 border-t pt-5">
                     <h2 id="how-paid-heading" className="text-lg font-medium tracking-tight">
                       How people paid
                     </h2>
-                    <div className="grid gap-4">
-                      {summary.byProvider.map((prov) => {
-                        const notArrived = prov.total - prov.arrived;
-                        return (
-                          <div key={prov.label} style={payColor(prov.provider)} className="grid gap-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="min-w-0 wrap-anywhere">
-                                <PayDot provider={prov.provider} /> {prov.label}
-                              </span>
-                              <span className="tabular-nums">{toPesos(prov.total)}</span>
-                            </div>
-                            <div className="h-1.5 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--pay)_18%,var(--background))]">
-                              <div className="h-full rounded-full bg-(--pay)" style={{ width: `${(prov.arrived / prov.total) * 100}%` }} />
-                            </div>
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                              {notArrived === 0 ? "All arrived" : `${toPesos(notArrived)} not ticked yet`}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    <ul>
+                      {summary.byProvider.map((prov) => (
+                        <li key={prov.label} className="flex items-baseline justify-between gap-4 py-1.5">
+                          <span className="min-w-0 wrap-anywhere">
+                            <PayDot provider={prov.provider} /> {prov.label}
+                          </span>
+                          <span className="tabular-nums">{toPesos(prov.total)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {summary.arrivedTotal === summary.dayTotal
+                        ? "All of it arrived"
+                        : `${toPesos(summary.dayTotal - summary.arrivedTotal)} not ticked yet`}
+                    </p>
                   </section>
-                )}
-                {summary.byCashier.length > 0 && (
-                  <section aria-labelledby="by-cashier-heading" className="grid gap-3">
+                </div>
+                {/* With one person, the line under the total says it. */}
+                {summary.byCashier.length > 1 && (
+                  <section aria-labelledby="by-cashier-heading" className={`grid gap-2 ${card}`}>
                     <h2 id="by-cashier-heading" className="text-lg font-medium tracking-tight">
                       By cashier
                     </h2>
-                    <div className="grid gap-2">
+                    <ul>
                       {summary.byCashier.map((cashier) => (
-                        <div key={cashier.userId} className="flex items-center justify-between gap-2">
-                          <span className="truncate">{cashier.name}</span>
+                        <li key={cashier.userId} className="flex items-baseline justify-between gap-4 py-1.5">
+                          <span className="min-w-0 wrap-anywhere">{cashier.name}</span>
                           <span className="tabular-nums">{toPesos(cashier.total)}</span>
-                        </div>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   </section>
                 )}
-              </div>
-            </div>
-          </>
-        )}
+              </>
+            )
+          }
+        />
       </div>
     </>
+  );
+}
+
+/** The page of a day. On a computer the work and the list are on the left, and the numbers on the right. */
+function Board({
+  work,
+  list,
+  numbers,
+  numbersFirst,
+}: {
+  work: ReactNode;
+  list: ReactNode;
+  numbers: ReactNode;
+  /** On a phone, before the list. */
+  numbersFirst?: boolean;
+}) {
+  const side = numbers && (
+    <div className="grid grid-cols-1 content-start gap-10 md:gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">{numbers}</div>
+  );
+  return (
+    <div className={`grid grid-cols-1 gap-10 md:gap-5 ${numbers ? "lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] lg:gap-y-0" : ""}`}>
+      {/* A margin and not a gap, because there may be nothing to do. */}
+      <div className={`grid grid-cols-1 gap-10 empty:hidden md:gap-5 ${numbers ? "lg:mb-5" : ""}`}>{work}</div>
+      {numbersFirst && side}
+      <div className={numbers ? "lg:col-start-1 lg:row-start-2" : ""}>{list}</div>
+      {!numbersFirst && side}
+    </div>
+  );
+}
+
+/** The heading of a list of receipts, with the search that belongs to it. */
+function ListHead({ children, search }: { children: ReactNode; search: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <h2 id="receipts-heading" className="text-lg font-medium tracking-tight">
+        {children}
+      </h2>
+      <div className="w-full sm:w-80">{search}</div>
+    </div>
   );
 }
 
@@ -346,29 +386,56 @@ function ReceiptRow({
 }) {
   const providerLabel = payment.provider ? paidWith(payment.provider, payment.provider_name) : "Receipt";
   const labels = receiptLabels(payment);
+  const who = cashierName ? `${cashierName}, ${timeLabel}` : timeLabel;
+  const twice = payment.status === "duplicate" && <span className="text-destructive">Used twice, not counted</span>;
+  // Columns only on a wide page, and not for a search result, which has more to say.
+  const columns = !reference;
   return (
-    <li>
+    <li className="py-1">
       <Link
         href={`/scan/${payment.id}`}
-        className="-mx-3 flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+        className={`-mx-3 flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none ${columns ? "xl:grid xl:grid-cols-[2rem_minmax(0,1fr)_11rem_10rem_7rem]" : ""}`}
       >
         <ReceiptThumb provider={payment.provider} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2">
-            <span className="font-medium wrap-anywhere">{providerLabel}</span>
-            {payment.status === "duplicate" && <span className="text-xs text-destructive">Used twice, not counted</span>}
-            {payment.status === "removed" && <span className="text-xs text-muted-foreground">Removed</span>}
-            {labels.edited && <span className="text-xs text-muted-foreground">Edited</span>}
-            {labels.typedByHand && <span className="text-xs text-muted-foreground">Typed by hand</span>}
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <span className="text-sm font-medium text-foreground wrap-anywhere">{providerLabel}</span>
+            {twice && <span className={columns ? "xl:hidden" : ""}>{twice}</span>}
+            {payment.status === "removed" && <span>Removed</span>}
+            {labels.edited && <span>Edited</span>}
+            {labels.typedByHand && <span>Typed by hand</span>}
           </div>
-          <p className={`text-xs text-muted-foreground tabular-nums ${reference ? "wrap-anywhere" : "truncate"}`}>
-            {cashierName ? `${cashierName}, ${timeLabel}` : timeLabel}
+          <p className={`text-xs text-muted-foreground tabular-nums ${reference ? "wrap-anywhere" : "truncate xl:hidden"}`}>
+            {who}
             {reference && `, ${reference}`}
           </p>
         </div>
-        <span className={`flex items-center gap-1 whitespace-nowrap tabular-nums ${payment.status === "saved" ? "" : "text-muted-foreground"}`}>
+        {columns && (
+          <>
+            <span className="flex text-muted-foreground tabular-nums max-xl:hidden">
+              {/* A long name is cut off, never the time. */}
+              {cashierName && <span className="truncate">{cashierName}</span>}
+              <span className="whitespace-pre">{cashierName ? `, ${timeLabel}` : timeLabel}</span>
+            </span>
+            <span className="text-xs text-muted-foreground max-xl:hidden">
+              {twice ||
+                (payment.arrived_at ? (
+                  <span className="flex items-center gap-1.5 text-success">
+                    <Check aria-hidden className="size-4" />
+                    Arrived
+                  </span>
+                ) : (
+                  // Only the owner ticks.
+                  cashierName && "Not ticked yet"
+                ))}
+            </span>
+          </>
+        )}
+        <span
+          className={`flex items-center justify-end gap-1 whitespace-nowrap tabular-nums ${payment.status === "saved" ? "" : "text-muted-foreground"}`}
+        >
           {payment.arrived_at && (
-            <span className="text-success" role="img" aria-label="Arrived">
+            <span className={`text-success ${columns ? "xl:hidden" : ""}`} role="img" aria-label="Arrived">
               <Check aria-hidden className="size-4" />
             </span>
           )}
@@ -379,10 +446,10 @@ function ReceiptRow({
   );
 }
 
-/** For the owner. The round button of a cashier would cover the buttons of the receipt to check. */
-function ScanLink() {
+/** A cashier's phone has the round button instead. For an owner, that would cover the buttons of the receipt to check. */
+function ScanLink({ phone }: { phone: boolean }) {
   return (
-    <Link href="/scan" className={buttonVariants({ className: "max-md:w-14 max-md:px-0" })}>
+    <Link href="/scan" className={buttonVariants({ className: phone ? "max-md:w-14 max-md:px-0" : "max-md:hidden" })}>
       <Camera aria-hidden className="max-md:size-5" />
       <span className="max-md:sr-only">Scan a receipt</span>
     </Link>
@@ -394,7 +461,7 @@ function ScanFab() {
     <Link
       href="/scan"
       aria-label="Scan a receipt"
-      className="sticky bottom-6 mt-auto grid size-16 place-items-center self-center rounded-full bg-primary text-primary-foreground transition-colors duration-[140ms] hover:bg-[color-mix(in_oklab,var(--primary)_85%,var(--background))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+      className="sticky bottom-6 mt-auto grid size-16 md:hidden place-items-center self-center rounded-full bg-primary text-primary-foreground transition-colors duration-[140ms] hover:bg-[color-mix(in_oklab,var(--primary)_85%,var(--background))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
     >
       <Camera aria-hidden className="size-7" />
     </Link>
@@ -402,11 +469,12 @@ function ScanFab() {
 }
 
 function ReceiptsLoading() {
+  const block = "rounded-xl bg-muted md:bg-background";
   return (
     <div className="grid gap-6" aria-busy="true">
-      <div className="h-10 w-40 rounded-lg bg-muted" />
-      <div className="h-11 w-full rounded-lg bg-muted" />
-      <div className="h-28 w-full rounded-xl bg-muted" />
+      <div className={`h-11 w-40 ${block}`} />
+      <div className={`h-60 w-full ${block}`} />
+      <div className={`h-40 w-full ${block}`} />
     </div>
   );
 }

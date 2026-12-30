@@ -2,7 +2,7 @@
 
 The locked look. Every screen shares it. Change it on purpose, in its own PR. It is a first version and can grow.
 
-The idea: **receipt paper on a quiet white page.** Every payment is a small torn receipt. The day's total is one long receipt.
+The idea: **receipt paper on quiet white cards.** Every payment is a small torn receipt. The day's total is one long receipt.
 
 Open [docs/design/cashier.html](docs/design/cashier.html) and [docs/design/owner.html](docs/design/owner.html) in a browser to see it. They are drawings with made-up data: copy the look, not the code. They are from before the colours for ways to pay. Loading and empty screens are not drawn.
 
@@ -51,12 +51,15 @@ One family: Geist. Money uses `tabular-nums`.
 - Receipts have a torn bottom edge: the `torn` class. Put the shadow on a wrapper, because the edge cuts it off.
 - Buttons are pills. The quiet button is `secondary` on white and `outline` on a grey panel, where `secondary` would vanish. Panels have 20 px corners (`rounded-xl`), small fields 12 px (`rounded-lg`).
 - Space separates things first, then a grey panel, then a thin line. No box inside a box.
-- Cashier: the main action sits at the bottom, within thumb reach. Scan is a round camera button. An owner has it beside the search instead, so it never covers a decision. Anything tappable is at least 44 px.
-- Owner: the day's total, sales by hour, then what to check, each beside its receipt and its decision. After a decision the next receipt waits for a tap, or a double tap would decide that one too.
-- Wide screens: one white page on `canvas`, with the pages and the account in one bar at the top.
+- Cashier: the main action sits at the bottom, within thumb reach. Scan is a round camera button. An owner has it beside the total instead, and everyone on a computer has a button with words, so it never covers a decision. Anything tappable is at least 44 px.
+- One grid for a day. From 1024 px: the work on the left (what to check, then the receipts), and the numbers on the right, 352 px wide. On an owner's phone the numbers come last. A cashier's total comes before the receipts.
+- What to check is a list. The chosen one opens in its own place, with its receipt and its decision. After a decision the next receipt waits for a tap, or a double tap would decide that one too.
+- Rows of receipts have a thin line between them. From 1280 px they have columns: the way to pay, who and when, whether it arrived, the amount.
+- The search stands beside the heading of the receipts. A long list shows 8 and a button for all of them.
+- From 768 px: white cards on `canvas`, at most 1152 px wide, one card for each group: the `card` classes in `components/sheet.tsx`. A page with one group is one card: `Sheet`. The bar at the top, the total, the date and Scan stand on `canvas`, so a quiet button there is white. A phone has no cards, only space.
 - The name of the app is 20 px with a small black receipt: the `Brand` component. `app/icon.svg` is the same drawing.
 - A small sheet opens under the button it belongs to: `PopoverSheet`, for the calendar and the account. It is white, with a thin line and a shadow. In the calendar a dot means receipts, black is the day on the page, and a ring is today.
-- Sales by hour: thin bars, the amount above, a legend below. With sales in only one hour, a sentence instead.
+- Sales by hour: thin bars, the amount above. The list of ways to pay under it, with the same colours, is the legend. With sales in only one hour, a sentence instead.
 
 ## States
 

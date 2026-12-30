@@ -1,10 +1,12 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { removePayment, setArrived } from "@/app/(app)/scan/actions";
 import { OwnerReceiptActions } from "@/components/owner-receipt-actions";
 import { ReceiptPaper, ReceiptThumb } from "@/components/receipt-paper";
+import { card } from "@/components/sheet";
 import { buttonVariants } from "@/components/ui/button";
 import type { Provider } from "@/lib/check";
 
@@ -20,54 +22,97 @@ export type ToCheck = {
   twice?: { firstId: string | null; first: string };
 };
 
-/** What the owner still has to look at, each beside its receipt and its decision. */
-export function CheckThese({ items, more }: { items: ToCheck[]; more: number }) {
+type Props = { items: ToCheck[]; more: number };
+
+/** What the owner still has to look at. The chosen one opens in its own place, with its receipt and its decision. */
+export function CheckThese(props: Props) {
+  // Next.js keeps a page that was left. Start again, or an old message would be there when someone comes back.
+  const [visit, setVisit] = useState(0);
+  useLayoutEffect(() => () => setVisit((number) => number + 1), []);
+  return <List key={visit} {...props} />;
+}
+
+function List({ items, more }: Props) {
   const [chosen, setChosen] = useState<string | undefined>(items[0]?.id);
+  /** Where the chosen one was, to say there that it is done. */
+  const [place, setPlace] = useState(0);
+  const [pressed, setPressed] = useState(false);
   const [finished, setFinished] = useState(false);
+  const now = items.findIndex(({ id }) => id === chosen);
   // The list can also change by itself, because other phones save receipts too.
   if (items.length === 0 && chosen) {
     setChosen(undefined);
     setFinished(true);
   } else if (items.length > 0 && !chosen) {
     setChosen(items[0].id);
+    setPressed(false);
     setFinished(false);
+  } else if (now >= 0 && now !== place) {
+    setPlace(now);
   }
-  const item = items.find(({ id }) => id === chosen);
-  if (items.length === 0) return finished ? <Done>All done. Every payment here is checked.</Done> : null;
-
-  return (
-    <section aria-labelledby="check-heading" className="grid gap-3 md:grid-cols-2 md:gap-8 lg:grid-cols-[2fr_3fr]">
-      <div className="grid content-start gap-2">
-        <h2 id="check-heading" className="text-lg font-medium tracking-tight">
-          Check these <span className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">{items.length + more}</span>
-        </h2>
-        <ul className="-mx-3 grid gap-1">
-          {items.map(({ id, provider, paidWith, amount, saved, twice }) => (
-            <li key={id}>
-              <button
-                type="button"
-                aria-pressed={id === chosen}
-                onClick={() => setChosen(id)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-muted motion-reduce:transition-none"
-              >
-                <ReceiptThumb provider={provider} />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium tabular-nums wrap-anywhere">
-                    {paidWith} {amount}
-                  </span>
-                  <span className={`block text-xs ${twice ? "text-destructive" : "text-muted-foreground"}`}>
-                    {twice ? "Used twice" : "Not ticked yet"}
-                  </span>
-                </span>
-                <span className="max-w-32 text-right text-xs text-muted-foreground tabular-nums wrap-anywhere">{saved}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {more > 0 && <p className="text-xs text-muted-foreground">And {more} more. They show here when these are done.</p>}
+  // If it comes back by itself later, nobody pressed it.
+  if (now < 0 && pressed) setPressed(false);
+  if (items.length === 0) {
+    if (!finished) return null;
+    return (
+      <div className={card}>
+        <Done>All done. Every payment here is checked.</Done>
       </div>
-      {item ? <Chosen key={item.id} item={item} /> : <Done>That one is done. Choose the next receipt.</Done>}
+    );
+  }
+
+  const rows = items.map((item) => (
+    <li key={item.id}>
+      {item.id === chosen ? (
+        <Chosen item={item} focus={pressed} />
+      ) : (
+        <Row
+          item={item}
+          choose={() => {
+            setChosen(item.id);
+            setPressed(true);
+          }}
+        />
+      )}
+    </li>
+  ));
+  if (now < 0) {
+    rows.splice(
+      place,
+      0,
+      <li key="done">
+        <Done>That one is done. Choose the next receipt.</Done>
+      </li>,
+    );
+  }
+  return (
+    <section aria-labelledby="check-heading" className={`grid gap-3 ${card}`}>
+      <h2 id="check-heading" className="text-lg font-medium tracking-tight">
+        Check these <span className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">{items.length + more}</span>
+      </h2>
+      <ul className="@container grid gap-1">{rows}</ul>
+      {more > 0 && <p className="text-xs text-muted-foreground">And {more} more. They show here when these are done.</p>}
     </section>
+  );
+}
+
+function Row({ item: { provider, paidWith, amount, saved, twice }, choose }: { item: ToCheck; choose: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={choose}
+      className="-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+    >
+      <ReceiptThumb provider={provider} />
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium wrap-anywhere">{paidWith}</span>
+        <span className="block text-xs text-muted-foreground tabular-nums wrap-anywhere">
+          <span className={twice ? "text-destructive" : ""}>{twice ? "Used twice" : "Not ticked yet"}</span>, {saved}
+        </span>
+      </span>
+      <span className="whitespace-nowrap tabular-nums">{amount}</span>
+      <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </button>
   );
 }
 
@@ -87,22 +132,39 @@ function Done({ children }: { children: string }) {
   );
 }
 
-function Chosen({ item }: { item: ToCheck }) {
+function Chosen({ item, focus }: { item: ToCheck; focus: boolean }) {
+  const panel = useRef<HTMLDivElement>(null);
+  // On a phone its buttons come to where the row was pressed, so the second tap of a double tap must do nothing.
+  const [settled, setSettled] = useState(!focus);
+  useEffect(() => {
+    if (!focus) return;
+    // It takes the place of the row that was pressed, which can move it out of sight.
+    panel.current?.focus({ preventScroll: true });
+    panel.current?.scrollIntoView({ block: "nearest" });
+    const timer = window.setTimeout(() => setSettled(true), 500);
+    return () => window.clearTimeout(timer);
+  }, [focus]);
   const { id, provider, paidWith, amount, reference, saved, twice } = item;
   const paper = (note: string) => (
     <ReceiptPaper provider={provider} paidWith={paidWith} amount={amount} reference={reference} note={note} />
   );
   return (
-    <div className={`grid content-start gap-5 rounded-xl bg-muted p-5 ${twice ? "lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-center" : ""}`}>
-      <div className="relative grid place-items-center overflow-hidden px-4 pt-6 pb-5 lg:overflow-visible">
+    <div
+      ref={panel}
+      role="group"
+      aria-label={`${paidWith} ${amount}`}
+      tabIndex={-1}
+      className="my-1 grid scroll-my-4 gap-5 rounded-xl bg-muted p-5 focus-visible:outline-none @xl:grid-cols-[16.5rem_minmax(0,1fr)] @xl:items-center xl:gap-8"
+    >
+      <div className="relative grid place-items-center overflow-hidden px-4 pt-6 pb-5 @xl:overflow-visible @xl:px-0">
         {twice && (
-          <div aria-hidden className="absolute -translate-x-8 -translate-y-1 -rotate-8">
+          <div aria-hidden className="absolute -translate-x-8 -translate-y-1 @xl:-translate-x-5 -rotate-8">
             {paper(saved)}
           </div>
         )}
         <Link
           href={`/scan/${id}`}
-          className={`rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${twice ? "relative translate-x-4 translate-y-1 rotate-3" : ""}`}
+          className={`rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${twice ? "relative translate-x-4 translate-y-1 @xl:translate-x-5 rotate-3" : ""}`}
         >
           {/* Not a label, because that would hide the reference number from screen readers. */}
           <span className="sr-only">Open this receipt</span>
@@ -122,7 +184,9 @@ function Chosen({ item }: { item: ToCheck }) {
           )}
         </div>
       ) : (
-        <OwnerReceiptActions bare arrived={false} setArrived={setArrived.bind(null, id)} remove={removePayment.bind(null, id)} />
+        <div className={settled ? "" : "pointer-events-none"}>
+          <OwnerReceiptActions bare arrived={false} setArrived={setArrived.bind(null, id)} remove={removePayment.bind(null, id)} />
+        </div>
       )}
     </div>
   );

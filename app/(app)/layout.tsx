@@ -21,10 +21,10 @@ async function Account() {
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex flex-1 flex-col md:bg-canvas md:p-6">
+    <div className="flex flex-1 flex-col md:bg-canvas md:px-6 md:pt-3 md:pb-10">
       <ReloadOnBack />
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col bg-background md:rounded-xl md:px-3.5">
-        <header className="flex min-h-17 items-center gap-2 px-4.5 py-3 md:gap-4">
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col">
+        <header className="flex min-h-17 items-center gap-2 px-4.5 py-3 md:gap-4 md:px-0">
           <Link href="/" className="flex min-h-11 shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
             <Brand />
           </Link>
@@ -32,7 +32,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <Account />
           </Suspense>
         </header>
-        <main className="flex w-full flex-1 flex-col px-4.5 pt-3 pb-6">{children}</main>
+        <main className="flex w-full flex-1 flex-col px-4.5 pt-3 pb-6 md:p-0 md:pt-4">{children}</main>
       </div>
     </div>
   );

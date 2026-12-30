@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ReceiptThumb } from "@/components/receipt-paper";
+import { card } from "@/components/sheet";
 import { needsName, paidWith } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { toPesos } from "@/lib/money";
@@ -18,7 +19,7 @@ export async function Unfinished({ userId, timezone }: { userId: string; timezon
   if (error) throw new Error(`Could not read the unfinished receipts: ${error.code}`);
   if (data.length === 0) return null;
   return (
-    <section aria-labelledby="unfinished" className="grid gap-2">
+    <section aria-labelledby="unfinished" className={`grid gap-3 ${card}`}>
       <h2 id="unfinished" className="text-lg font-medium tracking-tight">
         Not saved yet
       </h2>
