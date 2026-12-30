@@ -44,7 +44,7 @@ export function SalesByHour({ bars }: { bars: HourBar[] }) {
                   title={describe(bar)}
                   className="flex h-34 min-w-0 flex-col items-center justify-end gap-1"
                 >
-                  {bar.total > 0 && (bars.length <= 7 || bar === busiest) && (
+                  {bar.total > 0 && (bars.length <= 6 || bar === busiest) && (
                     <span className="text-xs whitespace-nowrap tabular-nums">{short(bar.total)}</span>
                   )}
                   {/* The rest of the height is for the amount above it. */}

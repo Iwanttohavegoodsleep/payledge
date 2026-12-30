@@ -2,7 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { removePayment, setArrived } from "@/app/(app)/scan/actions";
 import { OwnerReceiptActions } from "@/components/owner-receipt-actions";
 import { ReceiptPaper, ReceiptThumb } from "@/components/receipt-paper";
@@ -22,8 +22,17 @@ export type ToCheck = {
   twice?: { firstId: string | null; first: string };
 };
 
+type Props = { items: ToCheck[]; more: number };
+
 /** What the owner still has to look at. The chosen one opens in its own place, with its receipt and its decision. */
-export function CheckThese({ items, more }: { items: ToCheck[]; more: number }) {
+export function CheckThese(props: Props) {
+  // Next.js keeps a page that was left. Start again, or an old message would be there when someone comes back.
+  const [visit, setVisit] = useState(0);
+  useLayoutEffect(() => () => setVisit((number) => number + 1), []);
+  return <List key={visit} {...props} />;
+}
+
+function List({ items, more }: Props) {
   const [chosen, setChosen] = useState<string | undefined>(items[0]?.id);
   /** Where the chosen one was, to say there that it is done. */
   const [place, setPlace] = useState(0);
@@ -41,6 +50,8 @@ export function CheckThese({ items, more }: { items: ToCheck[]; more: number }) 
   } else if (now >= 0 && now !== place) {
     setPlace(now);
   }
+  // If it comes back by itself later, nobody pressed it.
+  if (now < 0 && pressed) setPressed(false);
   if (items.length === 0) {
     if (!finished) return null;
     return (
@@ -79,7 +90,7 @@ export function CheckThese({ items, more }: { items: ToCheck[]; more: number }) 
       <h2 id="check-heading" className="text-lg font-medium tracking-tight">
         Check these <span className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">{items.length + more}</span>
       </h2>
-      <ul className="grid gap-1">{rows}</ul>
+      <ul className="@container grid gap-1">{rows}</ul>
       {more > 0 && <p className="text-xs text-muted-foreground">And {more} more. They show here when these are done.</p>}
     </section>
   );
@@ -123,9 +134,15 @@ function Done({ children }: { children: string }) {
 
 function Chosen({ item, focus }: { item: ToCheck; focus: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
+  // On a phone its buttons come to where the row was pressed, so the second tap of a double tap must do nothing.
+  const [settled, setSettled] = useState(!focus);
   useEffect(() => {
-    // It takes the place of the row that was pressed.
-    if (focus) panel.current?.focus({ preventScroll: true });
+    if (!focus) return;
+    // It takes the place of the row that was pressed, which can move it out of sight.
+    panel.current?.focus({ preventScroll: true });
+    panel.current?.scrollIntoView({ block: "nearest" });
+    const timer = window.setTimeout(() => setSettled(true), 500);
+    return () => window.clearTimeout(timer);
   }, [focus]);
   const { id, provider, paidWith, amount, reference, saved, twice } = item;
   const paper = (note: string) => (
@@ -137,17 +154,17 @@ function Chosen({ item, focus }: { item: ToCheck; focus: boolean }) {
       role="group"
       aria-label={`${paidWith} ${amount}`}
       tabIndex={-1}
-      className="my-1 grid gap-5 rounded-xl bg-muted p-5 focus-visible:outline-none sm:grid-cols-[16.5rem_minmax(0,1fr)] xl:gap-8 sm:items-center"
+      className="my-1 grid scroll-my-4 gap-5 rounded-xl bg-muted p-5 focus-visible:outline-none @xl:grid-cols-[16.5rem_minmax(0,1fr)] @xl:items-center xl:gap-8"
     >
-      <div className="relative grid place-items-center overflow-hidden px-4 pt-6 pb-5 sm:overflow-visible sm:px-0">
+      <div className="relative grid place-items-center overflow-hidden px-4 pt-6 pb-5 @xl:overflow-visible @xl:px-0">
         {twice && (
-          <div aria-hidden className="absolute -translate-x-8 -translate-y-1 sm:-translate-x-5 -rotate-8">
+          <div aria-hidden className="absolute -translate-x-8 -translate-y-1 @xl:-translate-x-5 -rotate-8">
             {paper(saved)}
           </div>
         )}
         <Link
           href={`/scan/${id}`}
-          className={`rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${twice ? "relative translate-x-4 translate-y-1 sm:translate-x-5 rotate-3" : ""}`}
+          className={`rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${twice ? "relative translate-x-4 translate-y-1 @xl:translate-x-5 rotate-3" : ""}`}
         >
           {/* Not a label, because that would hide the reference number from screen readers. */}
           <span className="sr-only">Open this receipt</span>
@@ -167,7 +184,9 @@ function Chosen({ item, focus }: { item: ToCheck; focus: boolean }) {
           )}
         </div>
       ) : (
-        <OwnerReceiptActions bare arrived={false} setArrived={setArrived.bind(null, id)} remove={removePayment.bind(null, id)} />
+        <div className={settled ? "" : "pointer-events-none"}>
+          <OwnerReceiptActions bare arrived={false} setArrived={setArrived.bind(null, id)} remove={removePayment.bind(null, id)} />
+        </div>
       )}
     </div>
   );

@@ -65,6 +65,8 @@ test("a receipt opens in its own place, also with a keyboard, and only one is op
   await page.goto("/?day=2026-01-05");
   const open = page.getByRole("link", { name: /Open this receipt/ });
   await expect(open).toHaveAccessibleName(/R-0/);
+  // Nobody chose this one, so it leaves the focus alone.
+  await expect(page.locator("body")).toBeFocused();
   await page.getByRole("button", { name: /9:03 AM/ }).focus();
   await page.keyboard.press("Enter");
   await expect(open).toHaveCount(1);
@@ -89,6 +91,73 @@ test("a long day shows a few receipts first, and all of them after a press", asy
   await expect(rows).toHaveCount(12);
   await expect(rows.nth(8)).toBeFocused();
   await expect(page.getByTestId("day-total")).toHaveText("₱840.00");
+  await page.getByRole("link", { name: "Staff" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /cashier/i })).toBeVisible();
+  await page.goBack();
+  await expect(rows).toHaveCount(8);
+});
+
+test("a double tap on a closed receipt opens it, and decides nothing", async ({ page }) => {
+  const { storeId, add } = await ownerWithDay(page);
+  ["09:01", "09:02", "09:03"].forEach((time, index) => add(time, `R-${index}`));
+  await page.goto("/?day=2026-01-05");
+  const row = page.getByRole("button", { name: /9:02 AM/ });
+  await row.scrollIntoViewIfNeeded();
+  // On a phone its buttons come to where the finger is.
+  await row.dblclick({ position: { x: 60, y: 30 } });
+  const open = page.getByRole("link", { name: /Open this receipt/ });
+  await expect(open).toHaveAccessibleName(/R-1/);
+  await expect(open).toBeInViewport();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("heading", { name: "Check these 3" })).toBeVisible();
+  const { data } = await admin().from("payments").select("id").eq("store_id", storeId).not("arrived_at", "is", null);
+  expect(data).toEqual([]);
+  // A moment later the buttons work.
+  await page.getByRole("button", { name: "It arrived" }).click();
+  await expect(page.getByRole("heading", { name: "Check these 2" })).toBeVisible();
+});
+
+test("coming back starts again, without an old message or a jump of the focus", async ({ page }) => {
+  const { add } = await ownerWithDay(page);
+  ["09:01", "09:02", "09:03"].forEach((time, index) => add(time, `R-${index}`));
+  await page.goto("/?day=2026-01-05");
+  const leave = async () => {
+    await page.getByRole("link", { name: "Staff" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: /cashier/i })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: /^Check these/ })).toBeVisible();
+  };
+  await page.getByRole("button", { name: /9:02 AM/ }).click();
+  await expect(page.getByRole("group", { name: "GCash ₱70.00" })).toBeFocused();
+  await leave();
+  await expect(page.getByRole("group", { name: "GCash ₱70.00" })).not.toBeFocused();
+  await page.getByRole("button", { name: "It arrived" }).click();
+  await expect(page.getByText("That one is done.")).toBeVisible();
+  await leave();
+  await expect(page.getByText("That one is done.")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Open this receipt/ })).toBeVisible();
+});
+
+test("the text of the buttons fits at every width", async ({ page }) => {
+  const { add } = await ownerWithDay(page);
+  add("09:01", "R-0");
+  await page.goto("/?day=2026-01-05");
+  // Its longest text shows while the answer is on its way, which never comes here.
+  await page.route("**/*", (route) => (route.request().method() === "POST" ? undefined : route.continue()));
+  await page.getByRole("button", { name: "It arrived" }).click();
+  await expect(page.getByRole("button", { name: "One moment" })).toBeVisible();
+  for (const width of [320, 390, 640, 768, 1024, 1100, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    const tooWide = await page.getByRole("group").getByRole("button").evaluateAll((buttons) =>
+      buttons.filter((button) => {
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        const [inner, outer] = [text.getBoundingClientRect(), button.getBoundingClientRect()];
+        return inner.left < outer.left + 8 || inner.right > outer.right - 8;
+      }).length,
+    );
+    expect(tooWide, `at ${width}`).toBe(0);
+  }
 });
 
 test("receipts that were used twice never hide a payment to tick", async ({ page }) => {

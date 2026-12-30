@@ -394,7 +394,7 @@ function ReceiptRow({
     <li className="py-1">
       <Link
         href={`/scan/${payment.id}`}
-        className={`-mx-3 flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none ${columns ? "xl:grid xl:grid-cols-[2rem_minmax(0,1fr)_9rem_10rem_7rem]" : ""}`}
+        className={`-mx-3 flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none ${columns ? "xl:grid xl:grid-cols-[2rem_minmax(0,1fr)_11rem_10rem_7rem]" : ""}`}
       >
         <ReceiptThumb provider={payment.provider} />
         <div className="min-w-0 flex-1">
@@ -412,7 +412,11 @@ function ReceiptRow({
         </div>
         {columns && (
           <>
-            <span className="truncate text-muted-foreground tabular-nums max-xl:hidden">{who}</span>
+            <span className="flex text-muted-foreground tabular-nums max-xl:hidden">
+              {/* A long name is cut off, never the time. */}
+              {cashierName && <span className="truncate">{cashierName}</span>}
+              <span className="whitespace-pre">{cashierName ? `, ${timeLabel}` : timeLabel}</span>
+            </span>
             <span className="text-xs text-muted-foreground max-xl:hidden">
               {twice ||
                 (payment.arrived_at ? (

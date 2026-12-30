@@ -83,8 +83,8 @@ function Actions({ arrived, setArrived, remove, bare }: Props) {
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button size="lg" variant={arrived ? "outline" : "default"} disabled={busy} onClick={() => run(() => setArrived(!arrived))}>
-              {!arrived && <Check aria-hidden />}
+            <Button size="lg" className="px-2" variant={arrived ? "outline" : "default"} disabled={busy} onClick={() => run(() => setArrived(!arrived))}>
+              {!arrived && !busy && <Check aria-hidden />}
               {busy ? "One moment" : arrived ? "Untick" : "It arrived"}
             </Button>
             <Button
