@@ -4,7 +4,6 @@ In many small stores in the Philippines, the cashier takes a photo when a custom
 
 Payledge reads the photo, stops a receipt that was already used, and gives the owner the day's total.
 
-**[Open the app](https://payledge-app.vercel.app)**: make an account and a store, then scan a made-up receipt.
 
 ![The owner's page: ₱7,555.00 for the day, a GCash receipt that was used twice, the list of receipts, and sales by hour, by app and by cashier](docs/pictures/owner.png)
 
