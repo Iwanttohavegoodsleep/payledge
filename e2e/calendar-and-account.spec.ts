@@ -192,11 +192,12 @@ test("the calendar's data is only for a signed-in person of a store, and only fo
   for (const month of ["", "2026-13", "1999-12", "x"]) expect(await status(month)).toBe(400);
 });
 
-test("turning the phone does not leave the calendar without its button", async ({ page }) => {
+test("the calendar still has its button and fits after turning the phone", async ({ page }) => {
   await signInNew(page, (id) => join(id, true, "owner"));
   await dateButton(page).click();
   await expect(calendar(page)).toBeVisible();
   const { width, height } = page.viewportSize()!;
   await page.setViewportSize({ width: width < 768 ? 844 : 390, height });
-  await expect(calendar(page)).toBeHidden();
+  await expect(dateButton(page)).toBeInViewport();
+  await expect(async () => fits(page, calendar(page))).toPass({ timeout: 3000 });
 });

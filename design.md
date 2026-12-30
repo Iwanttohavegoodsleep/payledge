@@ -51,8 +51,10 @@ One family: Geist. Money uses `tabular-nums`.
 - Receipts have a torn bottom edge: the `torn` class. Put the shadow on a wrapper, because the edge cuts it off.
 - Buttons are pills. The quiet button is `secondary` on white and `outline` on a grey panel, where `secondary` would vanish. Panels have 20 px corners (`rounded-xl`), small fields 12 px (`rounded-lg`).
 - Space separates things first, then a grey panel, then a thin line. No box inside a box.
-- Cashier: the main action sits at the bottom, within thumb reach. Scan is a round camera button. An owner has it beside the search instead, so it never covers a decision. Anything tappable is at least 44 px.
-- Owner: the day's total, sales by hour, then what to check, each beside its receipt and its decision. After a decision the next receipt waits for a tap, or a double tap would decide that one too.
+- Cashier: the main action sits at the bottom, within thumb reach. Scan is a round camera button. An owner has it beside the total instead, and everyone on a computer has a button with words, so it never covers a decision. Anything tappable is at least 44 px.
+- One grid for a day. From 1024 px: the work on the left (what to check, then the receipts), and the numbers on the right, 320 px wide. On an owner's phone the numbers come last. A cashier's total comes before the receipts.
+- What to check is a list. The chosen one opens in its own place, with its receipt and its decision. After a decision the next receipt waits for a tap, or a double tap would decide that one too.
+- The search stands beside the heading of the receipts. A long list shows 8 and a button for all of them.
 - Wide screens: one white page on `canvas`, with the pages and the account in one bar at the top.
 - The name of the app is 20 px with a small black receipt: the `Brand` component. `app/icon.svg` is the same drawing.
 - A small sheet opens under the button it belongs to: `PopoverSheet`, for the calendar and the account. It is white, with a thin line and a shadow. In the calendar a dot means receipts, black is the day on the page, and a ring is today.

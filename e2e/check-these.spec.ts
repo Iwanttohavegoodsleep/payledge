@@ -59,6 +59,38 @@ test("the owner checks receipts one by one, and a double tap ticks only one", as
   expect(await page.evaluate(() => document.body.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test("a receipt opens in its own place, also with a keyboard, and only one is open", async ({ page }) => {
+  const { add } = await ownerWithDay(page);
+  ["09:01", "09:02", "09:03"].forEach((time, index) => add(time, `R-${index}`));
+  await page.goto("/?day=2026-01-05");
+  const open = page.getByRole("link", { name: /Open this receipt/ });
+  await expect(open).toHaveAccessibleName(/R-0/);
+  await page.getByRole("button", { name: /9:03 AM/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(open).toHaveCount(1);
+  await expect(open).toHaveAccessibleName(/R-2/);
+  await page.keyboard.press("Tab");
+  await expect(open).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  // It says so where the receipt was, after the two that are left.
+  await expect(page.getByText("That one is done. Choose the next receipt.")).toBeFocused();
+  await expect(page.getByRole("region", { name: /Check these/ }).getByRole("listitem").nth(2)).toContainText("That one is done.");
+});
+
+test("a long day shows a few receipts first, and all of them after a press", async ({ page }) => {
+  const { add } = await ownerWithDay(page);
+  for (let minute = 10; minute < 22; minute++) add(`09:${minute}`, `R-${minute}`);
+  await page.goto("/?day=2026-01-05");
+  await expect(page.getByRole("heading", { name: "Receipts 12" })).toBeVisible();
+  const rows = page.getByRole("region", { name: /^Receipts/ }).getByRole("link");
+  await expect(rows).toHaveCount(8);
+  await page.getByRole("button", { name: "Show all 12" }).click();
+  await expect(rows).toHaveCount(12);
+  await expect(rows.nth(8)).toBeFocused();
+  await expect(page.getByTestId("day-total")).toHaveText("₱840.00");
+});
+
 test("receipts that were used twice never hide a payment to tick", async ({ page }) => {
   const { add } = await ownerWithDay(page);
   const first = add("09:00", "R-0");
