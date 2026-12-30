@@ -14,7 +14,7 @@ An owner and at least one cashier in the same store, with a few saved receipts a
 
 ## How to get there
 
-Sign in and open `/`. Use **Day before** / **Next day** to switch days, or the search bar at the top to search by reference number across all days.
+Sign in and open `/`. Use **Day before** / **Next day** to switch days, press the date for a calendar, or the search bar at the top to search by reference number across all days.
 
 ## Steps
 
@@ -26,9 +26,11 @@ Sign in and open `/`. Use **Day before** / **Next day** to switch days, or the s
 6. Press **It arrived**. Reload: the green arrived badge and **Untick** button stay. Press **Untick** to clear it.
 7. Press **Remove** on a wrong entry. It asks first. **Keep it** changes nothing. Press **Remove** twice, and "This receipt was removed" shows, the day's total drops, and scanning the same reference number again now saves as `saved`.
 8. Sign in as a cashier and open `/` and `/scan/<id>`: only their own receipts and total appear, and neither **It arrived** nor **Remove** is shown.
+9. Press the date. The calendar opens on the month of that day, with a dot on each day that has receipts and a ring on today. Go to an earlier month and choose a day: its receipts show and the calendar closes. **Go to today** goes back.
 
 ## Must not happen
 
+- The calendar marks a day for a cashier who has no receipts of their own on it, or lets someone choose a later day.
 - Duplicates, drafts, or removed entries are counted in the daily total.
 - A cashier can tick arrived or remove a receipt, either in the UI or by calling `set_arrived` / `remove_payment` directly.
 - A receipt saved near midnight lands on the wrong day for the store's time zone.

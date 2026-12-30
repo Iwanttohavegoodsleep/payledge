@@ -12,7 +12,7 @@ Nothing. Use a made-up address that ends in `@example.com`. Mail arrives at http
 
 - Open the app signed out: every page inside it leads to **Sign in**.
 - **Create an account** and **Forgot your password?** are links under the sign-in form.
-- **Sign out** is at the top right of every page inside the app.
+- The account is at the top right of every page inside the app: press the name, or the round letter on an owner's phone. It shows the name, email and store, with **Change password** and **Sign out**.
 
 ## Steps
 
@@ -20,7 +20,7 @@ Nothing. Use a made-up address that ends in `@example.com`. Mail arrives at http
 2. Before opening the mail, sign in with the same email and password. It says "Confirm your email first. Open the link we sent you.", with the button **Send the link again**.
 3. Open the newest mail, and its link. On **Confirm your email**, type the password and press **Confirm my email**. **Set up your store** appears, with the email at the top.
 4. Reload. You are still signed in.
-5. Press **Sign out**. **Sign in** appears. The browser's Back button does not bring the account back.
+5. Open the account and press **Sign out**. **Sign in** appears. The browser's Back button does not bring the account back.
 6. Press **Forgot your password?**, type the email and press **Email me a link**. Open the link in the mail, type a new password and press **Save password**. **Set up your store** appears.
 7. Sign out. The old password gives "Wrong email or password. Check both, then try again." The new one works.
 

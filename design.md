@@ -54,6 +54,8 @@ One family: Geist. Money uses `tabular-nums`.
 - Cashier: the main action sits at the bottom, within thumb reach. Scan is a round camera button. An owner has it beside the search instead, so it never covers a decision. Anything tappable is at least 44 px.
 - Owner: the day's total, sales by hour, then what to check, each beside its receipt and its decision. After a decision the next receipt waits for a tap, or a double tap would decide that one too.
 - Wide screens: one white page on `canvas`, with the pages and the account in one bar at the top.
+- The name of the app is 20 px with a small black receipt: the `Brand` component. `app/icon.svg` is the same drawing.
+- A small sheet opens under the button it belongs to: `PopoverSheet`, for the calendar and the account. It is white, with a thin line and a shadow. In the calendar a dot means receipts, black is the day on the page, and a ring is today.
 - Sales by hour: thin bars, the amount above, a legend below. With sales in only one hour, a sentence instead.
 
 ## States

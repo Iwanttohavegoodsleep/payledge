@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { admin, alert, heading, join, password, signInNew } from "./helpers";
+import { admin, alert, heading, join, password, signInNew, signOut } from "./helpers";
 import { plainPicture } from "./photos";
 
 const asCashier = (page: Page) => signInNew(page, (id) => join(id, true));
@@ -173,7 +173,7 @@ test("an unfinished receipt is still there after signing in again, only for who 
   await expect(heading(page, "Same as the photo?")).toBeVisible();
   await scan(page, "bad_json");
   await expect(heading(page, "This receipt was not read")).toBeVisible();
-  await button(page, "Sign out").click();
+  await signOut(page);
   await expect(heading(page, "Sign in")).toBeVisible();
   const { data } = await admin().auth.admin.getUserById(user);
   await field(page, "Email").fill(data.user!.email!);

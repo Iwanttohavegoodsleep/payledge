@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { Suspense } from "react";
-import { signOut } from "@/app/(auth)/actions";
-import { AuthForm } from "@/components/auth-form";
+import { AccountMenu } from "@/components/account-menu";
+import { Brand } from "@/components/brand";
 import { ReloadOnBack } from "@/components/reload-on-back";
 import { TopNav } from "@/components/top-nav";
 import { getMember } from "@/lib/auth/member";
@@ -13,11 +14,7 @@ async function Account() {
   return (
     <>
       {owner && <TopNav />}
-      {/* An owner's phone has no room for it beside the pages. */}
-      <span className={`min-w-0 flex-1 truncate text-right text-xs text-muted-foreground ${owner ? "max-md:invisible" : ""}`}>
-        {member && !owner ? member.name : email}
-      </span>
-      <AuthForm action={signOut} button="Sign out" busy="Signing out" quiet />
+      <AccountMenu email={email} member={member ? { name: member.name, owner, store: member.store.name } : undefined} />
     </>
   );
 }
@@ -28,7 +25,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <ReloadOnBack />
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col bg-background md:rounded-xl md:px-3.5">
         <header className="flex min-h-17 items-center gap-2 px-4.5 py-3 md:gap-4">
-          <span className="font-medium">Payledge</span>
+          <Link href="/" className="flex min-h-11 shrink-0 items-center rounded-lg focus-visible:outline-2 focus-visible:outline-ring">
+            <Brand />
+          </Link>
           <Suspense fallback={null}>
             <Account />
           </Suspense>

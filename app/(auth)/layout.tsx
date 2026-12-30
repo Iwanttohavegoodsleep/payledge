@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import { ReceiptPaper } from "@/components/receipt-paper";
 
 export default function AuthLayout({ children }: LayoutProps<"/">) {
@@ -5,7 +6,9 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
     <div className="flex flex-1 flex-col md:items-center md:justify-center md:bg-canvas md:p-6">
       <div className="w-full bg-background md:max-w-md md:overflow-hidden md:rounded-xl">
         <div className="relative h-44 overflow-hidden bg-muted">
-          <p className="absolute top-5 left-6 font-medium md:left-10">Payledge</p>
+          <p className="absolute top-4 left-6 md:left-10">
+            <Brand />
+          </p>
           <div aria-hidden className="absolute top-13 left-1/2 -translate-x-[66%] -rotate-8">
             <ReceiptPaper provider="maya" paidWith="Maya" amount="₱1,250.00" reference="AB12 9981 04" />
           </div>

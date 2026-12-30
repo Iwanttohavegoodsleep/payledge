@@ -11,6 +11,13 @@ export const admin = () =>
 export const alert = (page: Page) => page.locator("main").getByRole("alert");
 export const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 
+export const accountButton = (page: Page) => page.getByRole("button", { name: /^Account, / });
+
+export async function signOut(page: Page) {
+  await accountButton(page).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+}
+
 /** The link in the newest mail to this address, once `count` mails have arrived. */
 export async function mailLink(email: string, count = 1) {
   let id = "";
@@ -33,7 +40,7 @@ export async function signInNew(page: Page, prepare?: (id: string) => Promise<vo
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(accountButton(page)).toBeVisible();
   return data.user!.id;
 }
 
