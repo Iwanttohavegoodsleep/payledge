@@ -37,7 +37,7 @@ test("the owner checks receipts one by one, and a double tap ticks only one", as
   await expect(page.getByRole("link", { name: /Open this receipt.*R-0/ })).toHaveAttribute("href", `/scan/${second}`);
   await expect(page.getByRole("link", { name: "See the first one" })).toHaveAttribute("href", `/scan/${ids[0]}`);
   // It is also in the list below, where all of them are.
-  await expect(page.getByText("Used twice, not counted")).toBeVisible();
+  await expect(page.getByText("Used twice, not counted").filter({ visible: true })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Receipts 7" })).toBeVisible();
   await expect(page.getByTestId("day-total")).toHaveText("₱420.00");
   await expect(page.getByRole("img", { name: "Sales by hour: 9 AM ₱210.00: GCash ₱210.00; 10 AM ₱140.00: GCash ₱140.00; 11 AM ₱70.00: GCash ₱70.00" })).toBeVisible();

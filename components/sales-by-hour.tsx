@@ -1,5 +1,5 @@
 import { toPesos } from "@/lib/money";
-import { payColor, payKinds, payOrder } from "@/lib/pay-colors";
+import { payColor, payKinds } from "@/lib/pay-colors";
 import type { HourBar } from "@/lib/receipt-summary";
 
 /** Short enough to fit over a bar on a phone, such as ₱850 or ₱12.5K. */
@@ -10,13 +10,12 @@ const short = (centavos: number) =>
 const describe = ({ name, total, parts }: HourBar) =>
   `${name} ${toPesos(total)}: ${parts.map((part) => `${payKinds[part.provider]} ${toPesos(part.total)}`).join(", ")}`;
 
-/** The day's sales as one bar for each hour, in the colours of the ways to pay. */
+/** The day's sales as one bar for each hour, in the colours of the ways to pay. Their names are in the list below it. */
 export function SalesByHour({ bars }: { bars: HourBar[] }) {
   const withSales = bars.filter(({ total }) => total > 0);
   if (withSales.length === 0) return null;
   const busiest = withSales.reduce((most, bar) => (bar.total > most.total ? bar : most));
   const tie = withSales.some((bar) => bar !== busiest && bar.total === busiest.total);
-  const kinds = payOrder.filter((kind) => withSales.some(({ parts }) => parts.some(({ provider }) => provider === kind)));
   const columns = { gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))` };
 
   return (
@@ -70,14 +69,6 @@ export function SalesByHour({ bars }: { bars: HourBar[] }) {
               ))}
             </div>
           </div>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            {kinds.map((kind) => (
-              <li key={kind} className="flex items-center gap-1.5">
-                <span aria-hidden style={payColor(kind)} className="size-2.5 rounded-[3px] bg-(--pay)" />
-                {payKinds[kind]}
-              </li>
-            ))}
-          </ul>
         </>
       )}
     </section>

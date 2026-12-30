@@ -34,7 +34,7 @@ export function AccountMenu({ email, member }: Props) {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
-        className={`ml-auto flex min-h-11 min-w-0 items-center gap-2 rounded-full p-1.5 pr-2.5 transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-muted motion-reduce:transition-none ${member?.owner ? "max-md:-mr-1.5 max-md:pr-1.5" : ""}`}
+        className={`ml-auto flex min-h-11 md:-mr-2.5 min-w-0 items-center gap-2 rounded-full p-1.5 pr-2.5 transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-muted md:hover:bg-background md:data-popup-open:bg-background motion-reduce:transition-none ${member?.owner ? "max-md:-mr-1.5 max-md:pr-1.5" : ""}`}
       >
         <Initial of={name} />
         <span className="sr-only">Account, </span>

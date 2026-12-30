@@ -15,7 +15,7 @@ export function TopNav() {
           key={href}
           href={href}
           aria-current={href === path ? "page" : undefined}
-          className="flex min-h-11 items-center rounded-full px-3.5 text-muted-foreground transition-colors duration-[140ms] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-secondary aria-[current=page]:text-foreground motion-reduce:transition-none"
+          className="flex min-h-11 items-center rounded-full px-3.5 text-muted-foreground transition-colors duration-[140ms] hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-secondary aria-[current=page]:text-foreground md:aria-[current=page]:bg-background motion-reduce:transition-none"
         >
           {label}
         </Link>

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { removePayment, setArrived } from "@/app/(app)/scan/actions";
 import { OwnerReceiptActions } from "@/components/owner-receipt-actions";
 import { ReceiptPaper, ReceiptThumb } from "@/components/receipt-paper";
+import { card } from "@/components/sheet";
 import { buttonVariants } from "@/components/ui/button";
 import type { Provider } from "@/lib/check";
 
@@ -40,7 +41,14 @@ export function CheckThese({ items, more }: { items: ToCheck[]; more: number }) 
   } else if (now >= 0 && now !== place) {
     setPlace(now);
   }
-  if (items.length === 0) return finished ? <Done>All done. Every payment here is checked.</Done> : null;
+  if (items.length === 0) {
+    if (!finished) return null;
+    return (
+      <div className={card}>
+        <Done>All done. Every payment here is checked.</Done>
+      </div>
+    );
+  }
 
   const rows = items.map((item) => (
     <li key={item.id}>
@@ -67,7 +75,7 @@ export function CheckThese({ items, more }: { items: ToCheck[]; more: number }) 
     );
   }
   return (
-    <section aria-labelledby="check-heading" className="grid gap-3">
+    <section aria-labelledby="check-heading" className={`grid gap-3 ${card}`}>
       <h2 id="check-heading" className="text-lg font-medium tracking-tight">
         Check these <span className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">{items.length + more}</span>
       </h2>
@@ -129,7 +137,7 @@ function Chosen({ item, focus }: { item: ToCheck; focus: boolean }) {
       role="group"
       aria-label={`${paidWith} ${amount}`}
       tabIndex={-1}
-      className="my-1 grid gap-5 rounded-xl bg-muted p-5 focus-visible:outline-none sm:grid-cols-[16.5rem_minmax(0,1fr)] sm:items-center"
+      className="my-1 grid gap-5 rounded-xl bg-muted p-5 focus-visible:outline-none sm:grid-cols-[16.5rem_minmax(0,1fr)] xl:gap-8 sm:items-center"
     >
       <div className="relative grid place-items-center overflow-hidden px-4 pt-6 pb-5 sm:overflow-visible sm:px-0">
         {twice && (

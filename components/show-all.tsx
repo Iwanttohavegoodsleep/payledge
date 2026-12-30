@@ -15,7 +15,7 @@ export function ShowAll({ rows }: { rows: ReactNode[] }) {
   const short = !all && rows.length > few + 2;
   return (
     <>
-      <ul ref={list} className="grid grid-cols-1 gap-1">
+      <ul ref={list} className="grid grid-cols-1 divide-y">
         {short ? rows.slice(0, few) : rows}
       </ul>
       {short && (

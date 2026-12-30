@@ -8,13 +8,13 @@ import { BlankPaper, PayDot, ReceiptThumb } from "@/components/receipt-paper";
 import { ReceiptSearch } from "@/components/receipt-search";
 import { SalesByHour } from "@/components/sales-by-hour";
 import { buttonVariants } from "@/components/ui/button";
+import { card } from "@/components/sheet";
 import { ShowAll } from "@/components/show-all";
 import { Unfinished } from "@/components/unfinished";
 import { requireMember } from "@/lib/auth/member";
 import { paidWith } from "@/lib/check";
 import { readDay, summaryColumns } from "@/lib/day-receipts";
 import { toPesos } from "@/lib/money";
-import { payColor } from "@/lib/pay-colors";
 import { formatDayLabel, isValidDay } from "@/lib/calendar";
 import {
   dayBoundsUtc,
@@ -77,12 +77,12 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
     return (
       <>
         <KeepFresh />
-        <div className="mb-6 grid grid-cols-1 gap-6">
+        <div className="grid grid-cols-1 gap-6">
           <div className="flex min-h-11 items-center justify-between gap-4">
             {storeName}
             <ScanLink phone={owner} />
           </div>
-          <section aria-labelledby="receipts-heading" className="grid grid-cols-1 gap-3">
+          <section aria-labelledby="receipts-heading" className={`grid grid-cols-1 gap-3 ${card}`}>
             <ListHead search={<ReceiptSearch query={query} day={dayInAddress} />}>
               {results.length === 1
                 ? "1 matching receipt"
@@ -95,7 +95,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
                 No receipts match &ldquo;{query}&rdquo;. Check the reference number and try again.
               </p>
             ) : (
-              <ul className="grid grid-cols-1 gap-1">
+              <ul className="grid grid-cols-1 divide-y">
                 {results.map((item) => (
                   <ReceiptRow
                     key={item.id}
@@ -168,7 +168,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   });
 
   const receipts = (
-    <section aria-labelledby="receipts-heading" className="grid grid-cols-1 content-start gap-3">
+    <section aria-labelledby="receipts-heading" className={`grid grid-cols-1 content-start gap-3 ${card}`}>
       <ListHead search={<ReceiptSearch query="" day={dayInAddress} />}>
         {owner ? "Receipts" : "My receipts"}{" "}
         <span className="ml-0.5 text-xs font-normal tracking-normal text-muted-foreground">{payments.length}</span>
@@ -207,7 +207,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
     return (
       <>
         <KeepFresh />
-        <div className="mb-6 grid gap-6 lg:gap-9">
+        <div className="grid gap-6">
           <div className="flex flex-wrap items-center justify-between gap-x-4">
             {storeName}
             <div className="flex items-center gap-5">
@@ -221,8 +221,8 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
             list={receipts}
             numbers={
               payments.length > 0 && (
-                <section aria-label="Total of the day" className="grid justify-items-center rounded-xl bg-muted px-5 pt-6 pb-8">
-                  <div className="w-full max-w-xs drop-shadow-lg">
+                <section aria-label="Total of the day" className="grid justify-items-center max-md:rounded-xl max-md:bg-muted max-md:px-5 max-md:pt-6 max-md:pb-8">
+                  <div className="w-full max-w-sm drop-shadow-lg">
                     <div className="torn rounded-t-lg bg-background px-5 pt-5 pb-7">
                       <p className="text-center font-medium wrap-anywhere">{name}</p>
                       <p className="mb-3 text-center text-xs text-muted-foreground">{formatDayLabel(day)}</p>
@@ -255,19 +255,19 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
   return (
     <>
       <KeepFresh />
-      <div className="mb-6 grid gap-9">
-        <div className="grid gap-1">
-          <div className="flex flex-wrap items-center justify-between gap-x-4">
-            {storeName}
-            {days}
+      <div className="grid gap-10 md:gap-7">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 max-md:col-span-2 md:contents">
+            <div className="md:col-start-1 md:row-start-1">{storeName}</div>
+            <div className="md:col-start-2 md:row-start-2">{days}</div>
           </div>
-          <div className="flex items-end justify-between gap-4">
-            <div className="min-w-0">
-              <p className="total" data-testid="day-total">
-                {toPesos(summary.dayTotal)}
-              </p>
-              <p className="text-muted-foreground wrap-anywhere">{subtitle}</p>
-            </div>
+          <div className="min-w-0 md:col-start-1 md:row-start-2">
+            <p className="total" data-testid="day-total">
+              {toPesos(summary.dayTotal)}
+            </p>
+            <p className="text-muted-foreground wrap-anywhere">{subtitle}</p>
+          </div>
+          <div className="md:col-start-3 md:row-start-2">
             <ScanLink phone />
           </div>
         </div>
@@ -284,47 +284,43 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
           numbers={
             summary.saved.length > 0 && (
               <>
-                <SalesByHour bars={summary.byHour} />
-                <section aria-labelledby="how-paid-heading" className="grid gap-3">
-                  <h2 id="how-paid-heading" className="text-lg font-medium tracking-tight">
-                    How people paid
-                  </h2>
-                  <div className="grid gap-4">
-                    {summary.byProvider.map((prov) => {
-                      const notArrived = prov.total - prov.arrived;
-                      return (
-                        <div key={prov.label} style={payColor(prov.provider)} className="grid gap-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="min-w-0 wrap-anywhere">
-                              <PayDot provider={prov.provider} /> {prov.label}
-                            </span>
-                            <span className="tabular-nums">{toPesos(prov.total)}</span>
-                          </div>
-                          <div className="h-1.5 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--pay)_18%,var(--background))]">
-                            <div className="h-full rounded-full bg-(--pay)" style={{ width: `${(prov.arrived / prov.total) * 100}%` }} />
-                          </div>
-                          <p className="text-xs text-muted-foreground tabular-nums">
-                            {notArrived === 0 ? "All arrived" : `${toPesos(notArrived)} not ticked yet`}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
+                <div className={`grid gap-6 ${card}`}>
+                  <SalesByHour bars={summary.byHour} />
+                  <section aria-labelledby="how-paid-heading" className="grid gap-2 border-t pt-5">
+                    <h2 id="how-paid-heading" className="text-lg font-medium tracking-tight">
+                      How people paid
+                    </h2>
+                    <ul>
+                      {summary.byProvider.map((prov) => (
+                        <li key={prov.label} className="flex items-baseline justify-between gap-4 py-1.5">
+                          <span className="min-w-0 wrap-anywhere">
+                            <PayDot provider={prov.provider} /> {prov.label}
+                          </span>
+                          <span className="tabular-nums">{toPesos(prov.total)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {summary.arrivedTotal === summary.dayTotal
+                        ? "All of it arrived"
+                        : `${toPesos(summary.dayTotal - summary.arrivedTotal)} not ticked yet`}
+                    </p>
+                  </section>
+                </div>
                 {/* With one person, the line under the total says it. */}
                 {summary.byCashier.length > 1 && (
-                  <section aria-labelledby="by-cashier-heading" className="grid gap-3">
+                  <section aria-labelledby="by-cashier-heading" className={`grid gap-2 ${card}`}>
                     <h2 id="by-cashier-heading" className="text-lg font-medium tracking-tight">
                       By cashier
                     </h2>
-                    <div className="grid gap-2">
+                    <ul>
                       {summary.byCashier.map((cashier) => (
-                        <div key={cashier.userId} className="flex items-center justify-between gap-2">
-                          <span className="truncate">{cashier.name}</span>
+                        <li key={cashier.userId} className="flex items-baseline justify-between gap-4 py-1.5">
+                          <span className="min-w-0 wrap-anywhere">{cashier.name}</span>
                           <span className="tabular-nums">{toPesos(cashier.total)}</span>
-                        </div>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   </section>
                 )}
               </>
@@ -350,12 +346,12 @@ function Board({
   numbersFirst?: boolean;
 }) {
   const side = numbers && (
-    <div className="grid grid-cols-1 content-start gap-9 lg:col-start-2 lg:row-span-2 lg:row-start-1">{numbers}</div>
+    <div className="grid grid-cols-1 content-start gap-10 md:gap-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">{numbers}</div>
   );
   return (
-    <div className={`grid grid-cols-1 gap-9 ${numbers ? "lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-0" : ""}`}>
+    <div className={`grid grid-cols-1 gap-10 md:gap-5 ${numbers ? "lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] lg:gap-y-0" : ""}`}>
       {/* A margin and not a gap, because there may be nothing to do. */}
-      <div className={`grid grid-cols-1 gap-9 empty:hidden ${numbers ? "lg:mb-9" : ""}`}>{work}</div>
+      <div className={`grid grid-cols-1 gap-10 empty:hidden md:gap-5 ${numbers ? "lg:mb-5" : ""}`}>{work}</div>
       {numbersFirst && side}
       <div className={numbers ? "lg:col-start-1 lg:row-start-2" : ""}>{list}</div>
       {!numbersFirst && side}
@@ -390,29 +386,52 @@ function ReceiptRow({
 }) {
   const providerLabel = payment.provider ? paidWith(payment.provider, payment.provider_name) : "Receipt";
   const labels = receiptLabels(payment);
+  const who = cashierName ? `${cashierName}, ${timeLabel}` : timeLabel;
+  const twice = payment.status === "duplicate" && <span className="text-destructive">Used twice, not counted</span>;
+  // Columns only on a wide page, and not for a search result, which has more to say.
+  const columns = !reference;
   return (
-    <li>
+    <li className="py-1">
       <Link
         href={`/scan/${payment.id}`}
-        className="-mx-3 flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
+        className={`-mx-3 flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none ${columns ? "xl:grid xl:grid-cols-[2rem_minmax(0,1fr)_9rem_10rem_7rem]" : ""}`}
       >
         <ReceiptThumb provider={payment.provider} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2">
-            <span className="font-medium wrap-anywhere">{providerLabel}</span>
-            {payment.status === "duplicate" && <span className="text-xs text-destructive">Used twice, not counted</span>}
-            {payment.status === "removed" && <span className="text-xs text-muted-foreground">Removed</span>}
-            {labels.edited && <span className="text-xs text-muted-foreground">Edited</span>}
-            {labels.typedByHand && <span className="text-xs text-muted-foreground">Typed by hand</span>}
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <span className="text-sm font-medium text-foreground wrap-anywhere">{providerLabel}</span>
+            {twice && <span className={columns ? "xl:hidden" : ""}>{twice}</span>}
+            {payment.status === "removed" && <span>Removed</span>}
+            {labels.edited && <span>Edited</span>}
+            {labels.typedByHand && <span>Typed by hand</span>}
           </div>
-          <p className={`text-xs text-muted-foreground tabular-nums ${reference ? "wrap-anywhere" : "truncate"}`}>
-            {cashierName ? `${cashierName}, ${timeLabel}` : timeLabel}
+          <p className={`text-xs text-muted-foreground tabular-nums ${reference ? "wrap-anywhere" : "truncate xl:hidden"}`}>
+            {who}
             {reference && `, ${reference}`}
           </p>
         </div>
-        <span className={`flex items-center gap-1 whitespace-nowrap tabular-nums ${payment.status === "saved" ? "" : "text-muted-foreground"}`}>
+        {columns && (
+          <>
+            <span className="truncate text-muted-foreground tabular-nums max-xl:hidden">{who}</span>
+            <span className="text-xs text-muted-foreground max-xl:hidden">
+              {twice ||
+                (payment.arrived_at ? (
+                  <span className="flex items-center gap-1.5 text-success">
+                    <Check aria-hidden className="size-4" />
+                    Arrived
+                  </span>
+                ) : (
+                  // Only the owner ticks.
+                  cashierName && "Not ticked yet"
+                ))}
+            </span>
+          </>
+        )}
+        <span
+          className={`flex items-center justify-end gap-1 whitespace-nowrap tabular-nums ${payment.status === "saved" ? "" : "text-muted-foreground"}`}
+        >
           {payment.arrived_at && (
-            <span className="text-success" role="img" aria-label="Arrived">
+            <span className={`text-success ${columns ? "xl:hidden" : ""}`} role="img" aria-label="Arrived">
               <Check aria-hidden className="size-4" />
             </span>
           )}
@@ -446,11 +465,12 @@ function ScanFab() {
 }
 
 function ReceiptsLoading() {
+  const block = "rounded-xl bg-muted md:bg-background";
   return (
     <div className="grid gap-6" aria-busy="true">
-      <div className="h-10 w-40 rounded-lg bg-muted" />
-      <div className="h-11 w-full rounded-lg bg-muted" />
-      <div className="h-28 w-full rounded-xl bg-muted" />
+      <div className={`h-11 w-40 ${block}`} />
+      <div className={`h-60 w-full ${block}`} />
+      <div className={`h-40 w-full ${block}`} />
     </div>
   );
 }
