@@ -3,9 +3,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { receiptDays } from "@/app/(app)/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PopoverSheet } from "@/components/ui/popover";
 import { firstMonth, formatDayLabel, monthOf, shiftDay, shiftMonth, weeksOf } from "@/lib/calendar";
@@ -26,6 +24,12 @@ export function DayPicker({ day, today }: Props) {
   const [open, setOpen] = useState(false);
   // Next.js keeps a page that was left. Close the calendar, or it would be open when someone comes back.
   useLayoutEffect(() => () => setOpen(false), []);
+  // The Back button to another day keeps this page, and only changes the day.
+  const [openedOn, setOpenedOn] = useState(day);
+  if (openedOn !== day) {
+    setOpenedOn(day);
+    setOpen(false);
+  }
   const arrow = buttonVariants({ variant: "ghost", size: "icon" });
   return (
     <div className="flex items-center whitespace-nowrap -mr-3">
@@ -39,7 +43,7 @@ export function DayPicker({ day, today }: Props) {
           {day === today ? formatDayLabel(day).replace(/^\w+/, "Today") : dayName(day, today)}
         </Popover.Trigger>
         <PopoverSheet label="Choose a day">
-          {open && <Calendar day={day} today={today} close={() => setOpen(false)} />}
+          <Calendar day={day} today={today} close={() => setOpen(false)} />
         </PopoverSheet>
       </Popover.Root>
       {day === today ? (
@@ -55,23 +59,19 @@ export function DayPicker({ day, today }: Props) {
   );
 }
 
+/** Keeps the keyboard's place when the last month is reached and the button turns off. */
+const monthArrow = { variant: "ghost", size: "icon", focusableWhenDisabled: true, className: "aria-disabled:opacity-55" } as const;
+
 function Calendar({ day, today, close }: Props & { close: () => void }) {
   const [month, setMonth] = useState(monthOf(day));
   const [found, setFound] = useState<{ month: string; days?: Record<string, number> }>();
 
   useEffect(() => {
-    let left = false;
-    receiptDays(month).then(
-      (days) => !left && setFound({ month, days }),
-      (error) => {
-        // Such as going to the sign-in page.
-        unstable_rethrow(error);
-        if (!left) setFound({ month });
-      },
-    );
-    return () => {
-      left = true;
-    };
+    const left = new AbortController();
+    fetch(`/api/receipt-days?month=${month}`, { signal: left.signal })
+      .then(async (response) => setFound({ month, days: response.ok ? (await response.json()).days : undefined }))
+      .catch(() => left.signal.aborted || setFound({ month }));
+    return () => left.abort();
   }, [month]);
 
   const now = found?.month === month ? found : undefined;
@@ -86,13 +86,13 @@ function Calendar({ day, today, close }: Props & { close: () => void }) {
   return (
     <div className="w-77 max-w-full">
       <div className="flex items-center justify-between">
-        <Button variant="ghost" size="icon" aria-label="Month before" disabled={month <= firstMonth} onClick={() => setMonth(shiftMonth(month, -1))}>
+        <Button {...monthArrow} aria-label="Month before" disabled={month <= firstMonth} onClick={() => setMonth(shiftMonth(month, -1))}>
           <ChevronLeft aria-hidden className="size-5" />
         </Button>
         <h2 aria-live="polite" className="text-base font-medium">
           {monthName(month)}
         </h2>
-        <Button variant="ghost" size="icon" aria-label="Next month" disabled={month >= monthOf(today)} onClick={() => setMonth(shiftMonth(month, 1))}>
+        <Button {...monthArrow} aria-label="Next month" disabled={month >= monthOf(today)} onClick={() => setMonth(shiftMonth(month, 1))}>
           <ChevronRight aria-hidden className="size-5" />
         </Button>
       </div>
