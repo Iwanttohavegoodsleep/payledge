@@ -1,7 +1,8 @@
-import { Camera, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Camera, Check } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CheckThese, type ToCheck } from "@/components/check-these";
+import { DayPicker } from "@/components/day-picker";
 import { KeepFresh } from "@/components/keep-fresh";
 import { BlankPaper, PayDot, ReceiptThumb } from "@/components/receipt-paper";
 import { ReceiptSearch } from "@/components/receipt-search";
@@ -13,16 +14,14 @@ import { paidWith } from "@/lib/check";
 import { readDay, summaryColumns } from "@/lib/day-receipts";
 import { toPesos } from "@/lib/money";
 import { payColor } from "@/lib/pay-colors";
+import { formatDayLabel, isValidDay } from "@/lib/calendar";
 import {
   dayBoundsUtc,
   dayInZone,
   formatDateTimeInZone,
-  formatDayLabel,
   formatTimeInZone,
-  isValidDay,
   normalizeReferenceKey,
   receiptLabels,
-  shiftDay,
   summarizeDay,
   type SummaryPayment,
 } from "@/lib/receipt-summary";
@@ -186,7 +185,7 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
       </ul>
     </section>
   );
-  const days = <DayNav day={day} today={today} />;
+  const days = <DayPicker day={day} today={today} />;
   const search = <ReceiptSearch query="" day={dayInAddress} />;
   const unfinished = <Unfinished userId={userId} timezone={store.timezone} />;
   const empty = payments.length === 0 && (
@@ -329,31 +328,6 @@ async function ReceiptsHome({ searchParams }: { searchParams: Promise<SearchPara
         )}
       </div>
     </>
-  );
-}
-
-function DayNav({ day, today }: { day: string; today: string }) {
-  const next = shiftDay(day, 1);
-  const arrow =
-    "grid size-11 place-items-center rounded-full text-foreground transition-colors duration-[140ms] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none";
-  return (
-    <div className="-mr-3 flex items-center whitespace-nowrap">
-      <Link href={`/?day=${shiftDay(day, -1)}`} aria-label="Day before" className={arrow}>
-        <ChevronLeft aria-hidden className="size-5" />
-      </Link>
-      <span className="min-w-24 text-center tabular-nums">
-        {day === today ? formatDayLabel(day).replace(/^\w+/, "Today") : formatDayLabel(day)}
-      </span>
-      {day === today ? (
-        <span aria-label="Next day" aria-disabled="true" className="grid size-11 place-items-center text-muted-foreground/50">
-          <ChevronRight aria-hidden className="size-5" />
-        </span>
-      ) : (
-        <Link href={next === today ? "/" : `/?day=${next}`} aria-label="Next day" className={arrow}>
-          <ChevronRight aria-hidden className="size-5" />
-        </Link>
-      )}
-    </div>
   );
 }
 

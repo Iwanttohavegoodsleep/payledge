@@ -1,9 +1,8 @@
+import { shiftDay } from "@/lib/calendar";
 import { needsName, paidWith, type Provider } from "@/lib/check";
 import { receiptExtractionSchema } from "@/lib/extract";
 import { payOrder } from "@/lib/pay-colors";
 import { typedByHand } from "@/lib/reading";
-
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Normalizes a typed reference number the same way Postgres generates `reference_key`. */
 export function normalizeReferenceKey(input: string): string {
@@ -18,36 +17,6 @@ export function dayInZone(date: Date, timeZone: string): string {
     month: "2-digit",
     day: "2-digit",
   }).format(date);
-}
-
-/** Whether this is a real date, written as YYYY-MM-DD, from 2000 on. */
-export function isValidDay(day: string): boolean {
-  if (!DAY_RE.test(day)) return false;
-  const [y, m, d] = day.split("-").map(Number);
-  if (y < 2000) return false;
-  const check = new Date(Date.UTC(y, m - 1, d));
-  return check.getUTCFullYear() === y && check.getUTCMonth() === m - 1 && check.getUTCDate() === d;
-}
-
-/** Moves a YYYY-MM-DD calendar date by `delta` days. */
-export function shiftDay(day: string, delta: number): string {
-  const [y, m, d] = day.split("-").map(Number);
-  const shifted = new Date(Date.UTC(y, m - 1, d + delta));
-  const yy = String(shifted.getUTCFullYear()).padStart(4, "0");
-  const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(shifted.getUTCDate()).padStart(2, "0");
-  return `${yy}-${mm}-${dd}`;
-}
-
-/** Formats a YYYY-MM-DD date as e.g. "Sun, Dec 27". */
-export function formatDayLabel(day: string): string {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
 /** Formats a timestamp as e.g. "2:14 PM" in the store's time zone. */

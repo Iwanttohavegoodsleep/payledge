@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { admin, alert, expectNormalSession, mailLink, newEmail, password, readSession } from "./helpers";
+import { accountButton, admin, alert, expectNormalSession, mailLink, newEmail, password, readSession, signOut } from "./helpers";
 
 
 async function makeOwner() {
@@ -48,9 +48,9 @@ test("an owner signs up, confirms, reloads, signs out and signs in again", async
   await expect(ready(page)).toBeVisible();
   await page.reload();
   await expect(ready(page)).toBeVisible();
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(accountButton(page)).toContainText(email);
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL("/sign-in");
   await page.goBack();
   await expect(page).toHaveURL("/sign-in");
@@ -82,7 +82,7 @@ test("a reset link changes the password and signs out other devices", async ({ p
   await expect(ready(page)).toBeVisible();
   await expectNormalSession(page);
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL("/sign-in");
   await signIn(page, email);
   await expect(alert(page)).toContainText("Wrong email or password");
@@ -112,7 +112,7 @@ test("someone who signed up first with another person's email can't get into the
   await expect(ready(page)).toBeVisible();
   await expectNormalSession(page);
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await expect(page).toHaveURL("/sign-in");
   await signIn(page, email, "stranger-pass-1");
   await expect(alert(page)).toContainText("Wrong email or password");
@@ -154,7 +154,7 @@ test("an old token is renewed, and an ended session goes to sign-in without the 
 
   await expireToken(page);
   await page.reload();
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(accountButton(page)).toContainText(email);
 
   // Sign in elsewhere and end every session, like an owner who lost a phone.
   const elsewhere = admin();

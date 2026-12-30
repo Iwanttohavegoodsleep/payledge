@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { admin, ageInvite, alert, expectNormalSession, heading, join, mailLink, newEmail, password, signInNew } from "./helpers";
+import { accountButton, admin, ageInvite, alert, expectNormalSession, heading, join, mailLink, newEmail, password, signInNew, signOut } from "./helpers";
 
 const asOwner = (page: Page) => signInNew(page, (id) => join(id, true, "owner"));
 
@@ -42,11 +42,11 @@ test("an owner invites a cashier, who joins on their own phone", async ({ page, 
   const phone = await (await browser.newContext({ baseURL })).newPage();
   await accept(phone, link);
   await expect(heading(phone, "Made-up Store")).toBeVisible();
-  await expect(phone.getByText("Leo", { exact: true })).toBeVisible();
+  await expect(accountButton(phone)).toContainText("Leo");
   await expectNormalSession(phone);
   await expect(phone.getByRole("link", { name: "Staff" })).toHaveCount(0);
 
-  await phone.getByRole("button", { name: "Sign out" }).click();
+  await signOut(phone);
   await expect(phone).toHaveURL("/sign-in");
   await phone.getByLabel("Email").fill(email);
   await phone.getByLabel("Password").fill(password);

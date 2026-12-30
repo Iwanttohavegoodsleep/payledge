@@ -1,13 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { isValidDay, shiftDay } from "@/lib/calendar";
 import {
   dayBoundsUtc,
   dayInZone,
   hourInZone,
-  isValidDay,
   normalizeReferenceKey,
   receiptLabels,
-  shiftDay,
   summarizeDay,
   type SummaryPayment,
 } from "@/lib/receipt-summary";

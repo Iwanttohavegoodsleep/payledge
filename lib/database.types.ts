@@ -95,6 +95,11 @@ isOneToOne: false
 "create_store":
 { Args: { "owner_name": string,"store_name": string }; Returns: string
                            },
+"days_with_receipts":
+{ Args: { "month": string }; Returns: {
+              "day": string,"receipts": number
+            }[]
+                           },
 "discard_draft":
 { Args: { "payment_id": string }; Returns: Database["public"]['Enums']["pay_status"]
                            },

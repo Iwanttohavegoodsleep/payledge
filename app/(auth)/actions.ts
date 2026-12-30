@@ -4,6 +4,7 @@ import type { AuthError } from "@supabase/supabase-js";
 import { headers } from "next/headers";
 import type { FormState } from "@/components/auth-form";
 import { authMessage, passwordProblem } from "@/lib/auth/messages";
+import { requireUser } from "@/lib/auth/user";
 import { createClient } from "@/lib/supabase/server";
 
 const text = (form: FormData, name: string) => {
@@ -107,6 +108,14 @@ export async function confirmLink(_: FormState, form: FormData): Promise<FormSta
     return { notice: "Your password is saved, but your other devices are still signed in. Reset your password again to sign them out." };
   }
   return { go: "/" };
+}
+
+/** For someone who is signed in. The link proves that the mailbox is theirs too, because cashiers share phones. */
+export async function changePassword(): Promise<FormState> {
+  const { email } = await requireUser();
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: await origin() });
+  return error ? failed(error) : { notice: `We sent a link to ${email}. ${checkMail}` };
 }
 
 export async function signOut(): Promise<FormState> {
